@@ -214,7 +214,9 @@ $tables = [
 
 ];
 
-$tables = array_merge($tables, require __DIR__ . '/admin/_producao_schema.php', require __DIR__ . '/admin/_financeiro_recorrencias_schema.php');
+$tables = array_merge($tables, require __DIR__ . '/admin/_producao_schema.php',
+    require __DIR__ . '/admin/_financeiro_recorrencias_schema.php',
+    require __DIR__ . '/admin/_financeiro_email_schema.php');
 
 try {
     $pdo = db();

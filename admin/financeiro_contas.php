@@ -3,6 +3,7 @@ require_once __DIR__ . '/_auth.php';
 require_once __DIR__ . '/_layout.php';
 require_once __DIR__ . '/_financeiro_filtros.php';
 require_once __DIR__ . '/_financeiro_selecao.php';
+require_once __DIR__ . '/_financeiro_email.php';
 $db = db();
 $filters = financeiroFiltros($_GET);
 if (!isset($_GET['status'])) $filters['status'] = 'pendente';
@@ -11,13 +12,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int)($_POST['id'] ?? 0);
     $action = $_POST['action'] ?? '';
     if ($id > 0 && in_array($action, ['quitar', 'reabrir'], true)) {
-        $stmt = $db->prepare('SELECT * FROM centro_lancamentos WHERE id=?');
-        $stmt->execute([$id]);
-        $old = $stmt->fetch();
-        if ($old) {
-            $status = $action === 'quitar' ? 'OK' : '';
-            $db->prepare('UPDATE centro_lancamentos SET situacao=? WHERE id=?')->execute([$status, $id]);
-            auditLog('update', 'centro_lancamentos', $id, ['situacao_anterior' => $old['situacao'], 'situacao' => $status]);
+        $db->beginTransaction();
+        try {
+            $stmt = $db->prepare('SELECT * FROM centro_lancamentos WHERE id=? FOR UPDATE');
+            $stmt->execute([$id]);
+            $old = $stmt->fetch();
+            if ($old) {
+                $status = $action === 'quitar' ? 'OK' : '';
+                $db->prepare('UPDATE centro_lancamentos SET situacao=? WHERE id=?')->execute([$status, $id]);
+                auditLog('update', 'centro_lancamentos', $id, ['situacao_anterior' => $old['situacao'], 'situacao' => $status]);
+                financeiroAgendarBaixa($db, $old, array_replace($old, ['situacao' => $status]));
+            }
+            $db->commit();
+        } catch (Throwable $error) {
+            $db->rollBack();
+            throw $error;
         }
     }
     redirect('/admin/financeiro_contas.php?' . financeiroQuery($filters, ['saved' => 1]));

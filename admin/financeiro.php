@@ -63,6 +63,17 @@ $stmt = $db->prepare("SELECT COALESCE(SUM(pg.valor + pg.vale_transporte),0) FROM
 $stmt->execute($folhaWhere ? [$filters['mes'] . '-01', $filters['mes'] . '-01'] : []);
 $totalFolha = (float)$stmt->fetchColumn();
 $resultado    = $totalEntrada - $totalSaida;
+$datedWhere = $whereSql ? "$whereSql AND" : 'WHERE';
+$stmt = $db->prepare("SELECT DATE_FORMAT(data_lancamento, '%Y-%m') AS mes,
+        SUM(valor_entrada) AS entrada, SUM(valor_saida) AS saida
+    FROM centro_lancamentos $datedWhere data_lancamento IS NOT NULL
+    GROUP BY DATE_FORMAT(data_lancamento, '%Y-%m') ORDER BY mes DESC LIMIT 6");
+$stmt->execute($params);
+$movimentos = array_reverse($stmt->fetchAll());
+$escala = 0.01;
+foreach ($movimentos as $movimento) {
+    $escala = max($escala, abs((float)$movimento['entrada']), abs((float)$movimento['saida']));
+}
 
 // ── Maiores categorias de saída ─────────────────────────────────
 $expenseWhere = $whereSql ? $whereSql . ' AND' : 'WHERE';
@@ -115,37 +126,69 @@ require __DIR__ . '/_financeiro_nav.php';
 <?php if (isset($_GET['deleted'])): ?><div class="alert alert-success">🗑 Excluído com sucesso.</div><?php endif ?>
 <?php if (isset($_GET['imported'])): ?><div class="alert alert-success">Dados iniciais da planilha importados com sucesso.</div><?php endif ?>
 
-<?php require __DIR__ . '/_financeiro_rotina_painel.php'; ?>
-
-<div class="card">
-  <form method="GET" class="frow">
-    <div class="fg"><label>Mês de emissão</label><input type="month" name="mes" value="<?= e($filters['mes']) ?>"></div>
-    <div class="fg"><label>Obra / OS</label><select name="os"><option value="">Todas as obras</option><?php foreach ($obrasFiltro as $obra): ?><option value="<?= e($obra['os']) ?>" <?= $filters['os'] === $obra['os'] ? 'selected' : '' ?>><?= e($obra['os'] . ' — ' . ($obra['nome'] ?: 'Sem nome')) ?></option><?php endforeach ?></select></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="submit" class="btn btn-primary">Filtrar</button><a class="btn btn-ghost" href="/admin/financeiro.php">Limpar</a><a class="btn btn-secondary" href="/admin/financeiro_exportar.php?<?= e(financeiroQuery($filters)) ?>">Exportar Excel (.xlsx)</a></div>
+<div class="fin-overview-header">
+  <h2>Movimentação financeira</h2>
+  <div class="fin-actions">
+    <a class="btn btn-secondary" href="/admin/financeiro_exportar.php?<?= e(financeiroQuery($filters)) ?>">Exportar Excel</a>
+    <a class="btn btn-secondary" href="/admin/financeiro_fluxo.php#form-lancamento">+ Lançamento avulso</a>
+    <a class="btn btn-primary" href="/admin/financeiro_fluxo.php#form-compra">+ Nota fiscal</a>
+  </div>
+</div>
+<div class="card fin-overview-filters">
+  <form method="GET" class="fin-filter-bar">
+    <div class="fg"><label for="fin-mes">Mês de emissão</label><input id="fin-mes" type="month" name="mes" value="<?= e($filters['mes']) ?>"></div>
+    <div class="fg"><label for="fin-os">Obra / OS</label><select id="fin-os" name="os"><option value="">Todas as obras</option><?php foreach ($obrasFiltro as $obra): ?><option value="<?= e($obra['os']) ?>" <?= $filters['os'] === $obra['os'] ? 'selected' : '' ?>><?= e($obra['os'] . ' — ' . ($obra['nome'] ?: 'Sem nome')) ?></option><?php endforeach ?></select></div>
+    <div class="fin-actions"><button type="submit" class="btn btn-secondary">Aplicar filtros</button><a class="btn btn-ghost" href="/admin/financeiro.php">Limpar</a></div>
   </form>
-  <p class="text-muted" style="margin-top:12px">Entradas, saídas e gráficos seguem o filtro. A folha considera o mês e todas as obras; custos fixos mostram o cadastro mensal completo.</p>
 </div>
 
 <div class="kpi-grid">
   <div class="kpi"><div class="kpi-label">Total de Entradas</div><div class="kpi-val g mono"><?= e(brl($totalEntrada)) ?></div></div>
   <div class="kpi"><div class="kpi-label">Total de Saídas</div><div class="kpi-val" style="color:var(--red)"><?= e(brl($totalSaida)) ?></div></div>
-  <div class="kpi"><div class="kpi-label">Resultado</div><div class="kpi-val" style="color:<?= $resultado >= 0 ? 'var(--green)' : 'var(--red)' ?>"><?= e(brl($resultado)) ?></div></div>
-  <div class="kpi"><div class="kpi-label">Folha (todas as obras<?= $filters['mes'] ? ' / mês selecionado' : '' ?>)</div><div class="kpi-val o mono"><?= e(brl($totalFolha)) ?></div></div>
+  <div class="kpi"><div class="kpi-label">Resultado dos lançamentos</div><div class="kpi-val mono" style="color:<?= $resultado >= 0 ? 'var(--green)' : 'var(--red)' ?>"><?= e(brl($resultado)) ?></div></div>
+  <div class="kpi"><div class="kpi-label">Folha · todas as obras</div><div class="kpi-val mono"><?= e(brl($totalFolha)) ?></div></div>
 </div>
 
-<div class="frow">
+<section class="card fin-movement" aria-labelledby="fin-movement-title">
+  <h2 id="fin-movement-title" class="card-title">Entradas e saídas por mês de emissão</h2>
+  <?php if (!$movimentos): ?>
+    <p class="text-muted">Nenhum lançamento com data de emissão neste recorte.</p>
+  <?php else: ?>
+    <p class="text-muted"><?= $filters['mes'] ? 'Movimentação do mês selecionado.' : 'Até seis meses mais recentes com lançamentos neste recorte.' ?> Os valores incluem lançamentos pendentes.</p>
+    <div class="fin-months">
+      <?php foreach ($movimentos as $movimento): ?>
+        <div class="fin-month">
+          <a href="/admin/financeiro_fluxo.php?<?= e(financeiroQuery($filters, ['mes' => $movimento['mes'], 'base' => 'emissao', 'status' => null])) ?>#lista-lancamentos"><?= e(substr($movimento['mes'], 5) . '/' . substr($movimento['mes'], 0, 4)) ?></a>
+          <div class="fin-bars">
+            <?php foreach (['entrada' => 'Entradas', 'saida' => 'Saídas'] as $key => $label): ?>
+              <div class="fin-bar fin-bar-<?= $key ?>">
+                <span><?= $label ?></span>
+                <div class="fin-bar-track" aria-hidden="true"><div style="width:<?= abs((float)$movimento[$key]) / $escala * 100 ?>%"></div></div>
+                <strong class="mono"><?= e(brl($movimento[$key])) ?></strong>
+              </div>
+            <?php endforeach ?>
+          </div>
+        </div>
+      <?php endforeach ?>
+    </div>
+  <?php endif ?>
+</section>
+
+<?php require __DIR__ . '/_financeiro_rotina_painel.php'; ?>
+
+<div class="fin-analysis">
   <div class="card">
-    <div class="card-title">📉 Maiores categorias de saída</div>
+    <h2 class="card-title">Maiores saídas por descrição</h2>
     <?php hbar($categorias, 'var(--red)') ?>
   </div>
   <div class="card">
-    <div class="card-title">🏭 Maiores fornecedores</div>
+    <h2 class="card-title">Maiores saídas por fornecedor</h2>
     <?php hbar($fornecedores, 'var(--sky)') ?>
   </div>
 </div>
 
-<div class="card">
-  <div class="card-title">🏢 Custos fixos mensais</div>
+<div class="card fin-overview-table">
+  <h2 class="card-title">Custos fixos mensais</h2>
 
   <details class="add-form">
     <summary><span class="btn btn-secondary btn-sm">+ Novo custo fixo</span></summary>
@@ -161,7 +204,7 @@ require __DIR__ . '/_financeiro_nav.php';
   <?php if (!$custosFixos): ?>
     <div class="empty"><div class="empty-icon">🏢</div><p>Nenhum custo fixo cadastrado.</p></div>
   <?php else: ?>
-    <table>
+    <div class="fin-table-scroll"><table>
       <thead><tr><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead>
       <tbody>
         <?php foreach ($custosFixos as $c):
@@ -169,11 +212,11 @@ require __DIR__ . '/_financeiro_nav.php';
         ?>
           <tr>
             <td>
-              <input form="<?= $fid ?>" type="text" name="descricao" value="<?= e($c['descricao']) ?>" maxlength="150"
+              <input form="<?= $fid ?>" aria-label="Descrição do custo fixo" type="text" name="descricao" value="<?= e($c['descricao']) ?>" maxlength="150" required
                      style="background:transparent;border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:6px 8px;color:#fff;width:100%">
             </td>
             <td style="text-align:right">
-              <input form="<?= $fid ?>" type="number" name="valor" step="0.01" min="0" value="<?= e((string)$c['valor']) ?>"
+              <input form="<?= $fid ?>" aria-label="Valor do custo fixo" type="number" name="valor" step="0.01" min="0" value="<?= e((string)$c['valor']) ?>"
                      style="background:transparent;border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:6px 8px;color:#fff;width:120px;text-align:right">
             </td>
             <td style="white-space:nowrap">
@@ -182,27 +225,27 @@ require __DIR__ . '/_financeiro_nav.php';
                 <input type="hidden" name="action" value="edit_fixo">
                 <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
               </form>
-              <button type="submit" form="<?= $fid ?>" class="btn btn-secondary btn-sm">💾</button>
+              <button type="submit" form="<?= $fid ?>" class="btn btn-secondary btn-sm">Salvar</button>
               <form method="POST" style="display:inline" onsubmit="return confirm('Excluir este custo fixo?')">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="delete_fixo">
                 <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
-                <button type="submit" class="btn btn-danger btn-sm">🗑</button>
+                <button type="submit" class="btn btn-danger btn-sm">Excluir</button>
               </form>
             </td>
           </tr>
         <?php endforeach ?>
       </tbody>
-    </table>
+    </table></div>
   <?php endif ?>
 </div>
 
 <div class="card">
-  <div class="card-title">🕵️ Últimas alterações (auditoria)</div>
+  <h2 class="card-title">Últimas alterações</h2>
   <?php if (!$auditoria): ?>
     <div class="text-muted">Nenhuma alteração registrada ainda.</div>
   <?php else: ?>
-    <table>
+    <div class="fin-table-scroll"><table>
       <thead><tr><th>Quando</th><th>Usuário</th><th>Ação</th><th>Tabela</th><th>Registro</th></tr></thead>
       <tbody>
         <?php foreach ($auditoria as $a): ?>
@@ -215,7 +258,7 @@ require __DIR__ . '/_financeiro_nav.php';
           </tr>
         <?php endforeach ?>
       </tbody>
-    </table>
+    </table></div>
   <?php endif ?>
 </div>
 

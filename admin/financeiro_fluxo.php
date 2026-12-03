@@ -5,9 +5,12 @@
 require_once __DIR__ . '/_auth.php';
 require_once __DIR__ . '/_layout.php';
 require_once __DIR__ . '/_financeiro_filtros.php';
+require_once __DIR__ . '/_financeiro_compras.php';
+require_once __DIR__ . '/_financeiro_email.php';
 
 $db = db();
 const FLUXO_PAGE_SIZE = 50;
+$compraErro = '';
 
 function lancamentoFromPost(array $p): array {
     $tipo  = ($p['tipo'] ?? '') === 'ENTRADA' ? 'ENTRADA' : 'SAIDA';
@@ -34,16 +37,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfVerify();
     $action = $_POST['action'] ?? '';
 
+    if ($action === 'compra') {
+        try {
+            [$nota, $parcelas] = financeiroCompra($_POST);
+            financeiroGravarCompra($db, $nota, $parcelas);
+            redirect('/admin/financeiro_fluxo.php?' . http_build_query([
+                'saved' => 1, 'tipo' => 'SAIDA', 'q' => $nota['nfe'],
+            ]) . '#lista-lancamentos');
+        } catch (InvalidArgumentException $error) {
+            $compraErro = $error->getMessage();
+        }
+    }
+
     if ($action === 'add') {
         $d = lancamentoFromPost($_POST);
         if ($d['descricao'] !== '' && $d['data_lancamento']) {
-            $db->prepare(
-                "INSERT INTO centro_lancamentos
-                 (tipo, descricao, os, nfe, cliente_fornecedor, parcela, data_lancamento, vencimento,
-                  valor_entrada, valor_saida, situacao, centro, observacao)
-                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
-            )->execute(array_values($d));
-            auditLog('create', 'centro_lancamentos', (int)$db->lastInsertId(), $d);
+            $db->beginTransaction();
+            try {
+                $db->prepare(
+                    "INSERT INTO centro_lancamentos
+                     (tipo, descricao, os, nfe, cliente_fornecedor, parcela, data_lancamento, vencimento,
+                      valor_entrada, valor_saida, situacao, centro, observacao)
+                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
+                )->execute(array_values($d));
+                $id = (int)$db->lastInsertId();
+                auditLog('create', 'centro_lancamentos', $id, $d);
+                financeiroAgendarBaixa($db, ['id' => $id, 'tipo' => $d['tipo'], 'situacao' => ''], $d);
+                $db->commit();
+            } catch (Throwable $error) {
+                $db->rollBack();
+                throw $error;
+            }
         }
         redirect('/admin/financeiro_fluxo.php?' . financeiroQuery(financeiroFiltros($_GET), ['saved' => 1]));
     }
@@ -52,13 +76,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int)($_POST['id'] ?? 0);
         $d  = lancamentoFromPost($_POST);
         if ($id > 0 && $d['descricao'] !== '' && $d['data_lancamento']) {
-            $db->prepare(
-                "UPDATE centro_lancamentos SET
-                 tipo=?, descricao=?, os=?, nfe=?, cliente_fornecedor=?, parcela=?, data_lancamento=?,
-                 vencimento=?, valor_entrada=?, valor_saida=?, situacao=?, centro=?, observacao=?
-                 WHERE id=?"
-            )->execute(array_merge(array_values($d), [$id]));
-            auditLog('update', 'centro_lancamentos', $id, $d);
+            $db->beginTransaction();
+            try {
+                $current = $db->prepare('SELECT * FROM centro_lancamentos WHERE id=? FOR UPDATE');
+                $current->execute([$id]);
+                $previous = $current->fetch();
+                if ($previous) {
+                    $db->prepare(
+                        "UPDATE centro_lancamentos SET
+                         tipo=?, descricao=?, os=?, nfe=?, cliente_fornecedor=?, parcela=?, data_lancamento=?,
+                         vencimento=?, valor_entrada=?, valor_saida=?, situacao=?, centro=?, observacao=?
+                         WHERE id=?"
+                    )->execute([...array_values($d), $id]);
+                    auditLog('update', 'centro_lancamentos', $id, $d);
+                    financeiroAgendarBaixa($db, $previous, $d);
+                }
+                $db->commit();
+            } catch (Throwable $error) {
+                $db->rollBack();
+                throw $error;
+            }
         }
         redirect('/admin/financeiro_fluxo.php?' . financeiroQuery(financeiroFiltros($_GET), ['saved' => 1]));
     }
@@ -133,7 +170,14 @@ require __DIR__ . '/_financeiro_nav.php';
   <div class="kpi"><div class="kpi-label">Lançamentos</div><div class="kpi-val s"><?= (int)$totalRows ?></div></div>
 </div>
 
-<div class="card">
+<details class="card" id="form-compra" <?= $compraErro ? 'open' : '' ?>>
+  <summary class="card-title">Cadastrar nota fiscal e parcelas</summary>
+  <?php if ($compraErro): ?><p class="alert alert-error"><?= e($compraErro) ?></p><?php endif ?>
+  <?php require __DIR__ . '/_financeiro_compra_form.php'; ?>
+</details>
+<script src="/js/financeiro-compras.js?v=1" defer></script>
+
+<div class="card" id="form-lancamento">
   <div class="card-title"><?= $editRow ? '✏️ Editar lançamento #' . (int)$editRow['id'] : '➕ Novo lançamento' ?></div>
   <form method="POST">
     <?= csrfField() ?>
@@ -170,8 +214,8 @@ require __DIR__ . '/_financeiro_nav.php';
       <div class="fg">
         <label>Situação</label>
         <select name="situacao">
-          <option value="OK" <?= ($editRow && strtoupper(trim($editRow['situacao'])) === 'OK') ? 'selected' : '' ?>>Pago / recebido</option>
           <option value="" <?= (!$editRow || strtoupper(trim($editRow['situacao'])) !== 'OK') ? 'selected' : '' ?>>Pendente</option>
+          <option value="OK" <?= ($editRow && strtoupper(trim($editRow['situacao'])) === 'OK') ? 'selected' : '' ?>>Pago / recebido</option>
         </select>
       </div>
     </div>
@@ -187,7 +231,7 @@ require __DIR__ . '/_financeiro_nav.php';
   </form>
 </div>
 
-<div class="card">
+<div class="card" id="lista-lancamentos">
   <div class="tbl-header">
     <form method="GET" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <input type="text" name="q" value="<?= e($fQ) ?>" placeholder="Buscar descrição, cliente, NFe, OS…"

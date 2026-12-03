@@ -1,0 +1,288 @@
+.fin-workspace {
+  --fin-surface: #151e2b;
+  --fin-border: #2b3748;
+  --fin-accent: #ffbd8a;
+  --navy: #101722;
+  --gray: #a5b3c5;
+  --gray2: #c6d0df;
+  --green: #66d9ad;
+  --red: #ff919c;
+  --sky: #91cafa;
+  background: var(--navy);
+  color-scheme: dark;
+}
+
+.fin-workspace .topbar {
+  background: var(--fin-surface);
+  border-color: var(--fin-border);
+}
+
+.fin-workspace .topbar h1 {
+  font: 600 16px/1.4 Inter, sans-serif;
+  letter-spacing: 0;
+}
+
+.fin-workspace .page-area {
+  padding: clamp(12px, 2.4vw, 32px);
+}
+
+.fin-module-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  background: var(--fin-surface);
+  border: 1px solid var(--fin-border);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 24px;
+}
+
+.fin-module-label {
+  display: block;
+  color: var(--gray);
+  font-size: 11px;
+  font-weight: 600;
+  margin: 0 6px 5px;
+}
+
+.fin-module-links, .fin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.fin-module-links a {
+  color: var(--gray2);
+  border-radius: 6px;
+  padding: 8px 7px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.fin-module-links a:hover, .fin-module-links a[aria-current="page"] {
+  color: var(--fin-accent);
+  background: #362a26;
+}
+
+.fin-workspace :focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+}
+
+.fin-workspace .card, .fin-workspace .kpi {
+  min-width: 0;
+  background: var(--fin-surface);
+  border: 1px solid var(--fin-border);
+  border-radius: 12px;
+}
+
+.fin-workspace .card {
+  padding: clamp(14px, 2vw, 24px);
+}
+
+.fin-workspace .kpi-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.fin-workspace .kpi {
+  padding: clamp(12px, 1.6vw, 22px);
+}
+
+.fin-workspace .kpi-label {
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  margin-bottom: 9px;
+}
+
+.fin-workspace .kpi-val {
+  font: 650 clamp(16px, 1.85vw, 30px)/1.2 Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.fin-workspace thead th {
+  background: #1b2636;
+  border-color: var(--fin-border);
+}
+
+.fin-workspace .btn-primary {
+  background: var(--fin-accent);
+  color: #24180f;
+}
+
+.fin-workspace .btn-primary:hover {
+  background: #ffd3b0;
+  transform: none;
+  box-shadow: none;
+}
+
+.fin-overview-header, .fin-filter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+
+.fin-overview-header {
+  margin-bottom: 16px;
+}
+
+.fin-overview-header h2 {
+  font-size: clamp(18px, 2.3vw, 28px);
+  letter-spacing: -.025em;
+}
+
+.fin-filter-bar {
+  justify-content: flex-start;
+  align-items: flex-end;
+}
+
+.fin-filter-bar .fg {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.fin-filter-bar select {
+  max-width: 100%;
+}
+
+.fin-months {
+  margin-top: 14px;
+  display: grid;
+}
+
+.fin-month {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--fin-border);
+}
+
+.fin-month a {
+  color: var(--sky);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 12px;
+}
+
+.fin-bars {
+  display: grid;
+  gap: 7px;
+}
+
+.fin-bar {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) minmax(110px, max-content);
+  gap: 10px;
+  align-items: center;
+  color: var(--green);
+  font-size: 12px;
+}
+
+.fin-bar-saida {
+  color: var(--red);
+}
+
+.fin-bar strong {
+  text-align: right;
+  color: var(--gray2);
+}
+
+.fin-bar-track {
+  background: #232f40;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.fin-bar-track > div {
+  height: 7px;
+  background: currentColor;
+  border-radius: inherit;
+}
+
+.fin-analysis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.fin-analysis .hbar-row {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) max-content;
+}
+
+.fin-table-scroll {
+  overflow-x: auto;
+}
+
+.fin-table-scroll table {
+  min-width: 490px;
+}
+
+.fin-compra-parcelas {
+  border: 1px solid var(--fin-border);
+  border-radius: 8px;
+  margin-bottom: 16px;
+  padding: 16px;
+}
+
+.fin-compra-parcela {
+  align-items: end;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  margin-bottom: 12px;
+}
+
+.fin-compra-parcela .fg {
+  margin: 0;
+}
+
+@media (max-width: 1000px) {
+  .fin-workspace .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fin-analysis {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+@media (max-width: 680px) {
+  .fin-compra-parcela {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fin-workspace .topbar {
+    padding-inline: 12px;
+  }
+
+  .fin-workspace .tb-time, .fin-workspace .user-chip span {
+    display: none;
+  }
+
+  .fin-workspace .sb-head, .fin-workspace .sb-foot {
+    padding-inline: 9px;
+  }
+
+  .fin-workspace .btn-logout span {
+    display: none;
+  }
+
+  .fin-month {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+
+  .fin-bar {
+    grid-template-columns: 1fr max-content;
+    gap: 5px;
+  }
+
+  .fin-bar-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

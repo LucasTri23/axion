@@ -166,8 +166,11 @@ details.add-form>summary .btn{pointer-events:none}
 @media(max-width:900px){.kpi-grid{grid-template-columns:repeat(2,1fr)}.frow{grid-template-columns:1fr}}
 @media(max-width:680px){.sidebar{width:58px}.nav-item span:not(.nav-icon){display:none}.sb-badge{display:none}.sb-head img{height:26px}}
 </style>
+<?php if ($activePage === 'financeiro'): ?>
+<link rel="stylesheet" href="/css/financeiro-workspace.css?v=20261203">
+<?php endif ?>
 </head>
-<body class="<?= $activePage === 'producao' ? 'prod-workspace' : '' ?>">
+<body class="<?= ['producao' => 'prod-workspace', 'financeiro' => 'fin-workspace'][$activePage] ?? '' ?>">
 <div class="layout">
   <aside class="sidebar">
     <div class="sb-head">
