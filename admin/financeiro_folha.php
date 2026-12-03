@@ -6,6 +6,7 @@
 require_once __DIR__ . '/_auth.php';
 require_once __DIR__ . '/_layout.php';
 require_once __DIR__ . '/_folha_pagamentos.php';
+require_once __DIR__ . '/_financeiro_filtros.php';
 
 $db = db();
 
@@ -13,6 +14,58 @@ $db = db();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfVerify();
     $action = $_POST['action'] ?? '';
+
+    if (in_array($action, ['quitar_individual', 'quitar_competencia'], true)) {
+        $mes = $_POST['competencia'] ?? '';
+        $url = '/admin/financeiro_folha.php?' . http_build_query(['mes' => folhaMes($mes)]);
+        try {
+            if (!is_string($mes) || folhaMes($mes) !== $mes) throw new InvalidArgumentException('Competência inválida.');
+            $individual = $action === 'quitar_individual';
+            $id = $individual ? filter_var($_POST['pagamento_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : null;
+            $conferencia = is_string($_POST['conferencia'] ?? null) ? $_POST['conferencia'] : null;
+            if ($id === false || (!$individual && ($_POST['confirmar_lote'] ?? '') !== '1')) {
+                throw new InvalidArgumentException('Confira a seleção dos pagamentos.');
+            }
+            $data = folhaData(is_string($_POST['data_pagamento'] ?? null) ? $_POST['data_pagamento'] : '');
+            $quitados = folhaQuitarCompetencia($db, $mes, $data, $id, $conferencia);
+        } catch (InvalidArgumentException $e) {
+            redirect($url . '&err=conferir_baixa#folha-mensal');
+        }
+        redirect($url . '&quitados=' . $quitados . '#folha-mensal');
+    }
+
+    if ($action === 'criar_periodo_previsto') {
+        $mes = $_POST['competencia'] ?? '';
+        $tipo = $_POST['tipo'] ?? '';
+        if (!is_string($mes) || folhaMes($mes) !== $mes || !is_string($tipo) || !isset(folhaDatasPrevistas($mes)[$tipo])) {
+            redirect('/admin/financeiro_folha.php?err=dados_invalidos');
+        }
+        $data = folhaDatasPrevistas($mes)[$tipo];
+        $lock = 'axion-folha-' . $mes;
+        $stmt = $db->prepare('SELECT GET_LOCK(?, 5)');
+        $stmt->execute([$lock]);
+        if ((int)$stmt->fetchColumn() !== 1) redirect('/admin/financeiro_folha.php?mes=' . $mes . '&err=dados_invalidos');
+        try {
+            $db->beginTransaction();
+            $existing = $db->prepare("SELECT id FROM centro_folha_periodos
+                WHERE COALESCE(competencia,DATE_FORMAT(data_periodo,'%Y-%m'))=? AND tipo=? ORDER BY id LIMIT 1");
+            $existing->execute([$mes, $tipo]);
+            $periodoId = (int)$existing->fetchColumn();
+            if (!$periodoId) {
+                $db->prepare('INSERT INTO centro_folha_periodos (data_periodo, tipo, competencia) VALUES (?,?,?)')
+                    ->execute([$data, $tipo, $mes]);
+                $periodoId = (int)$db->lastInsertId();
+                auditLog('create', 'centro_folha_periodos', $periodoId, ['data_periodo' => $data, 'tipo' => $tipo, 'competencia' => $mes]);
+            }
+            $db->commit();
+        } catch (Throwable $error) {
+            $db->rollBack();
+            throw $error;
+        } finally {
+            $db->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);
+        }
+        redirect('/admin/financeiro_folha.php?periodo_id=' . $periodoId);
+    }
 
     if (in_array($action, ['add_func', 'edit_func'], true)) {
         $nome = trim($_POST['nome'] ?? '');
@@ -179,7 +232,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 layout_start('Financeiro — Folha de pagamento', 'financeiro');
 $finTab = 'folha';
 require __DIR__ . '/_financeiro_nav.php';
-?><div style="margin-bottom:18px"><a class="btn btn-secondary" href="/admin/financeiro_funcionarios.php">Funcion?rios e pagamentos do m?s</a></div><?php
+?><div style="margin-bottom:18px"><a class="btn btn-secondary" href="/admin/financeiro_funcionarios.php">Cadastro de funcionários</a></div><?php
 ?>
 
 <?php if (isset($_GET['saved'])): ?><div class="alert alert-success">✔ Salvo com sucesso.</div><?php endif ?>
@@ -211,7 +264,7 @@ if ($periodoId > 0):
 
     $totalPeriodo = array_sum(array_map(fn($p) => (float)$p['valor'] + (float)$p['vale_transporte'], $pagamentos));
 ?>
-  <div style="margin-bottom:16px"><a href="/admin/financeiro_folha.php" class="btn btn-ghost btn-sm">← Voltar à folha</a></div>
+  <div style="margin-bottom:16px"><a href="/admin/financeiro_folha.php?mes=<?= e($periodo['competencia'] ?? substr($periodo['data_periodo'], 0, 7)) ?>#folha-mensal" class="btn btn-ghost btn-sm">← Voltar à folha do mês</a></div>
 
   <div class="card">
     <div class="card-title">📅 Período <?= e(date('d/m/Y', strtotime($periodo['data_periodo']))) ?> — <?= e($periodo['tipo']) ?></div>
@@ -285,21 +338,25 @@ if ($periodoId > 0):
   </div>
 
 <?php else:
-  $periodos = $db->query(
+  $mesFolha = folhaMes($_GET['mes'] ?? '');
+  $stmt = $db->prepare(
       "SELECT p.*, COALESCE(SUM(pg.valor + pg.vale_transporte),0) AS total, COUNT(pg.id) AS qtd
        FROM centro_folha_periodos p LEFT JOIN centro_folha_pagamentos pg ON pg.periodo_id = p.id
+       WHERE COALESCE(p.competencia,DATE_FORMAT(p.data_periodo,'%Y-%m'))=?
        GROUP BY p.id ORDER BY p.data_periodo DESC"
-  )->fetchAll();
-
+  );
+  $stmt->execute([$mesFolha]);
+  $periodos = $stmt->fetchAll();
+  require __DIR__ . '/_financeiro_folha_mensal.php';
 ?>
 
-  <div class="card">
-    <div class="card-title">📅 Períodos de folha</div>
+  <details class="card fin-entry">
+    <summary class="card-title">Gerenciar períodos e valores</summary>
     <form method="POST" class="frow" style="align-items:flex-end;margin-bottom:16px">
       <?= csrfField() ?>
       <input type="hidden" name="action" value="add_periodo">
       <div class="fg"><label>Data</label><input type="date" name="data_periodo" required></div>
-      <div class="fg"><label>Competência</label><input type="month" name="competencia" value="<?= e(folhaMes('')) ?>" required></div>
+      <div class="fg"><label>Competência</label><input type="month" name="competencia" value="<?= e($mesFolha) ?>" required></div>
       <div class="fg">
         <label>Tipo</label>
         <select name="tipo">
@@ -348,7 +405,7 @@ if ($periodoId > 0):
         </tbody>
       </table>
     <?php endif ?>
-  </div>
+  </details>
 <?php endif ?>
 
 <?php layout_end(); ?>

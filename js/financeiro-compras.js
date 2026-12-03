@@ -25,5 +25,7 @@ installments.addEventListener('click', event => {
   addInstallment.focus();
 });
 
-if (location.hash === '#form-compra') document.querySelector('#form-compra').open = true;
+const entry = ['#form-compra', '#form-lancamento'].includes(location.hash)
+  ? document.querySelector(location.hash) : null;
+if (entry) entry.open = true;
 updateInstallmentButtons();

@@ -148,6 +148,7 @@ $tables = [
     pix_chave   VARCHAR(150) DEFAULT '',
     banco_info  VARCHAR(150) DEFAULT '',
     ativo       TINYINT(1)   NOT NULL DEFAULT 1,
+    vinculo     ENUM('clt','empreiteiro','a_classificar') NOT NULL DEFAULT 'a_classificar',
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 

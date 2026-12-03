@@ -14,4 +14,7 @@ expect(folhaSituacao(0,0,0,0)==='sem_lancamentos','Sem lançamentos não signifi
 expect(folhaSituacao(0,0,0,1)==='pendente','Lançamento sem valor não significa pago');
 expect(folhaData('2026-10-22')==='2026-10-22','Data válida');
 try{folhaData('2026-02-30');throw new RuntimeException('Data inválida aceita');}catch(InvalidArgumentException $expected){}
+expect(folhaDatasPrevistas('2026-09')['Adiantamento'] === '2026-09-18', 'Adiantamento de domingo deve cair no dia 18');
+expect(folhaDatasPrevistas('2026-07')['Fechamento'] === '2026-08-06', 'Fechamento deve contar sábado e pular domingo');
+expect(folhaDatasPrevistas('2026-06')['Adiantamento'] === '2026-06-20', 'Sábado no dia 20 deve manter o adiantamento');
 echo "PASS: centavos, pagamento parcial, competência sem quitação presumida e datas.\n";

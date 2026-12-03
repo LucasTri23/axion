@@ -24,10 +24,14 @@ if(($argv[1]??'')==='--worker'){
  switch($scenario){
   case 'create':$_POST=$base+['action'=>'salvar','funcionario_id'=>0,'nome'=>'Pessoa Teste','cpf'=>'','telefone'=>'','pix_chave'=>'teste@example.test','banco_info'=>'Banco teste','ativo'=>'1'];$_POST['funcionario_id']=0;break;
   case 'edit':$_POST=$base+['action'=>'salvar','nome'=>'Pessoa Editada','cpf'=>'','telefone'=>'123','pix_chave'=>'pix-visivel','banco_info'=>'Conta teste','ativo'=>'1'];break;
+  case 'clt':case 'empreiteiro':
+   $_POST=$base+['action'=>'salvar','nome'=>'Pessoa Editada','pix_chave'=>'pix-visivel','ativo'=>'1','vinculo'=>$scenario];
+   break;
   case 'partial':case 'overpay':case 'paid':$_POST=$base+['action'=>'pagamento','pagamento_id'=>1,'modo'=>'registrar','valor_pago'=>$scenario==='partial'?'50.00':($scenario==='paid'?'110.00':'111.00'),'data_pagamento'=>'2026-10-22'];break;
   case 'unknown':case 'pending':$_POST=$base+['action'=>'pagamento','pagamento_id'=>1,'modo'=>$scenario==='unknown'?'a_confirmar':'pendente'];break;
   case 'delete':case 'delete_bad':$_POST=$base+['action'=>'excluir','confirmar_exclusao'=>'1','confirmar_nome'=>$scenario==='delete'?'Pessoa Editada':'nome errado'];break;
   case 'list':case 'profile':$_SERVER['REQUEST_METHOD']='GET';if($scenario==='profile')$_GET['id']=1;break;
+  case 'list_clt':$_SERVER['REQUEST_METHOD']='GET';$_GET['vinculo']='clt';break;
  }
  $source=file_get_contents($root.'/admin/financeiro_funcionarios.php');
  $source=str_replace(["require_once __DIR__.'/_auth.php';","require_once __DIR__.'/_layout.php';","require __DIR__.'/_financeiro_nav.php';"],'',$source);
@@ -50,6 +54,10 @@ function runCase(string $scenario): string {
 try{
  $created=runCase('create');ensure(str_starts_with(trim($created),'REDIRECT'),'Criação não redirecionou: '.$created);ensure((int)$db->query('SELECT COUNT(*) FROM centro_funcionarios')->fetchColumn()===1,'Cadastro não criado');
  runCase('edit');ensure($db->query('SELECT pix_chave FROM centro_funcionarios')->fetchColumn()==='pix-visivel','PIX não editado');
+ $db->exec("ALTER TABLE centro_funcionarios ADD COLUMN vinculo TEXT NOT NULL DEFAULT 'a_classificar'");
+ ensure($db->query('SELECT vinculo FROM centro_funcionarios')->fetchColumn()==='a_classificar','Cadastro antigo perdeu a classificação inicial');
+ runCase('clt');ensure(str_contains(runCase('list_clt'),'pix-visivel'),'Cadastro CLT não apareceu no filtro');
+ runCase('empreiteiro');ensure(!str_contains(runCase('list_clt'),'pix-visivel'),'Empreiteiro apareceu no filtro CLT');
  $db->exec("INSERT INTO centro_folha_pagamentos VALUES(1,1,1,100,10,'Teste','a_confirmar',NULL,NULL)");
  runCase('partial');ensure($db->query('SELECT situacao_pagamento FROM centro_folha_pagamentos')->fetchColumn()==='parcial','Status parcial incorreto');
  runCase('overpay');ensure((float)$db->query('SELECT valor_pago FROM centro_folha_pagamentos')->fetchColumn()===50.0,'Pagamento acima do previsto não foi bloqueado');

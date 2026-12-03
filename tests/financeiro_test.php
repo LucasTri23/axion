@@ -36,6 +36,8 @@ $bad = financeiroFiltros(['mes' => '2026-13', 'de' => '2026-00', 'ate' => ['2026
 check($bad['mes'] === '' && $bad['de'] === '' && $bad['ate'] === '' && $bad['tipo'] === '', 'Filtros inválidos aceitos');
 [$sql, $params] = financeiroWhere($bad);
 check(!str_contains($sql, "' OR 1=1") && count($params) === 5, 'Busca deve usar parâmetros');
+[$sql, $params] = financeiroWhere(financeiroFiltros(['nfe' => '00123']));
+check($sql === 'WHERE nfe = ?' && $params === ['00123'], 'Busca por NF deve preservar zeros e usar o campo correto');
 parse_str(financeiroQuery(financeiroFiltros(['status' => '']), ['page' => 2]), $query);
 check(array_key_exists('status', $query) && $query['status'] === '', 'Todas as situações deve permanecer na paginação');
 $today = financeiroHoje();

@@ -1,8 +1,26 @@
 # Financeiro do Axion na Locaweb
 
-Em **Financeiro → Fluxo de caixa**, use **Cadastrar nota fiscal e parcelas** para informar fornecedor, NF, emissão, descrição e os vencimentos com seus respectivos valores. O sistema grava todas as parcelas em uma transação. Em **A pagar e receber**, quite ou reabra cada parcela individualmente.
+Em **Financeiro → Fluxo**, use **Cadastrar nota fiscal e parcelas** para informar fornecedor, NF, emissão, descrição e os vencimentos com seus respectivos valores. O sistema grava todas as parcelas em uma transação. Nas visões **A pagar** e **A receber**, quite ou reabra cada parcela individualmente.
 
-**Custos fixos · Funcionários** reúne os cadastros e pagamentos por competência. A carga inicial preserva valores e vale-transporte e deixa o pagamento histórico como **A confirmar**. Cadastre chaves PIX pela ficha do funcionário após conferir o titular.
+Após a baixa, use **Ver conta paga** ou **Ver conta recebida** para abrir o lançamento destacado. Para consultar outras baixas, escolha **Pagas** em **A pagar** ou **Recebidas** em **A receber**.
+
+Para quitar várias saídas, selecione as contas em **A pagar** e escolha **Marcar selecionadas como pagas**. A revisão lista as parcelas e o valor total antes da confirmação. As contas a receber ficam fora da baixa.
+
+Use **Número da NF** para localizar os lançamentos e parcelas que têm exatamente o número informado.
+
+**Funcionários** reúne os cadastros e pagamentos por competência, com filtros **CLT**, **Empreiteiro** e **A classificar**. A carga inicial preserva valores e vale-transporte e deixa o pagamento histórico como **A confirmar**. Cadastre chaves PIX pela ficha do funcionário após conferir o titular.
+
+Para habilitar o campo de vínculo em um banco existente, execute uma vez por SSH na pasta do Axion:
+
+```sh
+php tools/financeiro_vinculos.php
+```
+
+Os cadastros existentes começam com **A classificar**. Abra a ficha e selecione o vínculo correspondente. Os pagamentos e as competências já cadastrados são preservados.
+
+Abra **Funcionários → Folha mensal** e escolha a competência. O adiantamento previsto é dia 20 da competência, ou dia 18 quando o dia 20 cai num domingo. O fechamento é previsto para o quinto dia do mês seguinte contando de segunda a sábado. Para ajustar uma data, use **Gerenciar períodos e valores**.
+
+Na folha mensal, **Marcar pago hoje** baixa o saldo daquele lançamento. **Marcar todos como pagos** permite informar a data e confirmar o total em aberto da competência antes da baixa.
 
 ## Carga inicial
 
@@ -13,6 +31,8 @@ php tools/financeiro_carga_inicial.php "/caminho-privado/planilha.xlsx"
 ```
 
 A prévia lê **Fluxo de Caixa** e **Custos Fixos** e mostra apenas contagens, números das linhas e motivos de conferência. Saídas que a planilha representa com sinal negativo viram valores positivos na coluna de saídas do Axion. O campo de saldo e as outras abas ficam fora da carga. Revise as pendências antes de executar a importação.
+
+No fluxo, uma saída com o preenchimento verde-claro da planilha entra como **Paga**, inclusive com a coluna Situação vazia. A carga também preserva os lançamentos marcados com **OK**. A cor não atribui uma data de pagamento.
 
 ```sh
 php tools/financeiro_carga_inicial.php "/caminho-privado/planilha.xlsx" --aplicar

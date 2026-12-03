@@ -2,6 +2,26 @@
 require_once __DIR__ . '/_producao_xlsx.php';
 require_once __DIR__ . '/_folha_pagamentos.php';
 
+function financeiroEstilosLinhaPaga(ZipArchive $zip): array {
+    $path = 'xl/styles.xml';
+    $info = $zip->statName($path);
+    if (!$info) return [];
+    if ($info['size'] > 2 * 1024 * 1024) throw new InvalidArgumentException('Tabela de estilos XLSX muito grande.');
+    $xml = prodXml($zip->getFromName($path));
+    $greenFills = [];
+    foreach ($xml->xpath('./*[local-name()="fills"]/*[local-name()="fill"]') as $index => $fill) {
+        $colors = $fill->xpath('./*[local-name()="patternFill" and @patternType="solid"]/*[local-name()="fgColor"]');
+        if (isset($colors[0]) && strtoupper(substr((string)$colors[0]['rgb'], -6)) === 'A3FFA3') {
+            $greenFills[$index] = true;
+        }
+    }
+    $styles = [];
+    foreach ($xml->xpath('./*[local-name()="cellXfs"]/*[local-name()="xf"]') as $index => $style) {
+        if (isset($greenFills[(int)$style['fillId']])) $styles[$index] = true;
+    }
+    return $styles;
+}
+
 function financeiroAbasCarga(string $file): array {
     $zip = new ZipArchive();
     if ($zip->open($file) !== true) throw new InvalidArgumentException('Informe uma planilha XLSX válida.');
@@ -26,6 +46,7 @@ function financeiroAbasCarga(string $file): array {
             }
         }
         $sheets = [];
+        $estilosPagos = financeiroEstilosLinhaPaga($zip);
         $book = prodXml($zip->getFromName('xl/workbook.xml'));
         foreach ($book->xpath('//*[local-name()="sheet"]') as $sheet) {
             $name = prodCabecalho((string)$sheet['name']);
@@ -34,8 +55,10 @@ function financeiroAbasCarga(string $file): array {
             $target = $targets[(string)$attributes['id']] ?? '';
             foreach (prodXlsxStream($zip, $target) as $row) {
                 $cells = [];
+                $verdes = [];
                 foreach ($row->xpath('./*[local-name()="c"]') as $cell) {
                     $col = preg_replace('/\d/', '', (string)$cell['r']);
+                    if (isset($estilosPagos[(int)$cell['s']])) $verdes[$col] = true;
                     $values = $cell->xpath('./*[local-name()="v"]');
                     $value = (string)($values[0] ?? '');
                     $value = match ((string)$cell['t']) {
@@ -44,6 +67,9 @@ function financeiroAbasCarga(string $file): array {
                         default => $value,
                     };
                     if (trim($value) !== '') $cells[$col] = trim($value);
+                }
+                if ($name === 'FLUXODECAIXA' && isset($verdes['B'], $verdes['H'], $verdes['J'])) {
+                    $cells['_linha_verde'] = true;
                 }
                 if ($cells) $sheets[$name][(int)$row['r']] = $cells;
                 if (count($sheets[$name] ?? []) > 10000) throw new InvalidArgumentException('Aba com mais de 10.000 linhas.');
@@ -106,9 +132,10 @@ function financeiroCargaPlanejar(array $sheets): array {
             if ($nf !== '' && $fornecedor !== '' && $parcela !== '' && isset($seen[$key])) {
                 throw new InvalidArgumentException('NF e parcela repetidas. Compare com a linha ' . $seen[$key] . '.');
             }
+            $paga = prodCabecalho($row['L'] ?? '') === 'OK' || ($tipo === 'SAIDA' && ($row['_linha_verde'] ?? false));
             $result['lancamentos'][] = [
                 $tipo, $row['C'] ?? '', $row['D'] ?? '', $nf, $fornecedor, $parcela, $emissao, $vencimento,
-                $entrada, $saida, prodCabecalho($row['L'] ?? '') === 'OK' ? 'OK' : '', 'GERAL', $row['M'] ?? '',
+                $entrada, $saida, $paga ? 'OK' : '', 'GERAL', $row['M'] ?? '',
             ];
             $seen[$key] = $line;
         } catch (InvalidArgumentException $error) {

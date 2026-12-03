@@ -10,10 +10,7 @@ $NAV = [
     'propostas'  => ['📄', 'Propostas',       'propostas.php'],
     'financeiro' => ['💰', 'Financeiro',      'financeiro.php'],
     'producao'   => ['🏭', 'Produção / PCP', 'producao.php'],
-    'notificacoes' => ['🔔', 'Notificações', 'notificacoes.php'],
     'usuarios'   => ['👥', 'Usuários', 'usuarios.php'],
-    'content'    => ['✏️', 'Editar Textos',   'content.php'],
-    'images'     => ['🖼️', 'Editar Imagens',  'images.php'],
     'settings'   => ['⚙️', 'Configurações',   'settings.php'],
 ];
 
@@ -28,6 +25,7 @@ function navBadge(): int {
 
 function layout_start(string $title, string $activePage): void {
     global $NAV;
+    $financeiroStyles = $activePage === 'financeiro';
     $badge = perfilAtual() === 'admin' ? navBadge() : 0;
     $prodBadge = 0;
     if (producaoDisponivel(db()) && podeGerenciarProducao()) {
@@ -73,6 +71,10 @@ a{color:inherit;text-decoration:none}
 .topbar{display:flex;align-items:center;justify-content:space-between;padding:0 28px;height:60px;background:#060D1A;border-bottom:1px solid rgba(58,175,228,.1);flex-shrink:0}
 .topbar h1{font-family:'Bebas Neue',sans-serif;font-size:21px;letter-spacing:1px}
 .tb-right{display:flex;align-items:center;gap:16px}
+.tb-bell{position:relative;display:grid;place-items:center;width:40px;height:40px;border:1px solid rgba(255,255,255,.16);border-radius:10px;color:var(--gray2);font-size:17px}
+.tb-bell:hover,.tb-bell[aria-current="page"]{color:#fff;background:rgba(58,175,228,.12)}
+.tb-bell .n-badge{position:absolute;top:-5px;right:-6px;margin:0;padding:1px 5px;line-height:15px}
+.tb-bell .n-badge[hidden]{display:none}
 .tb-time{font-size:12px;color:var(--gray)}
 .user-chip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:100px;padding:5px 14px}
 .user-av{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--orange),var(--orange2));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
@@ -166,11 +168,11 @@ details.add-form>summary .btn{pointer-events:none}
 @media(max-width:900px){.kpi-grid{grid-template-columns:repeat(2,1fr)}.frow{grid-template-columns:1fr}}
 @media(max-width:680px){.sidebar{width:58px}.nav-item span:not(.nav-icon){display:none}.sb-badge{display:none}.sb-head img{height:26px}}
 </style>
-<?php if ($activePage === 'financeiro'): ?>
-<link rel="stylesheet" href="/css/financeiro-workspace.css?v=20261203">
+<?php if ($financeiroStyles): ?>
+<link rel="stylesheet" href="/css/financeiro-workspace.css?v=20261203b">
 <?php endif ?>
 </head>
-<body class="<?= ['producao' => 'prod-workspace', 'financeiro' => 'fin-workspace'][$activePage] ?? '' ?>">
+<body class="<?= $financeiroStyles ? 'fin-workspace' : ($activePage === 'producao' ? 'prod-workspace' : '') ?>">
 <div class="layout">
   <aside class="sidebar">
     <div class="sb-head">
@@ -179,14 +181,13 @@ details.add-form>summary .btn{pointer-events:none}
     </div>
     <nav class="sb-nav">
       <?php foreach ($NAV as $key => [$icon, $label, $href]): ?>
-        <?php if (!paginaPermitida(perfilAtual(), $href) || ($key === 'notificacoes' && !podeGerenciarProducao())) continue; ?>
+        <?php if (!paginaPermitida(perfilAtual(), $href)) continue; ?>
         <a href="/admin/<?= $href ?>" class="nav-item <?= $activePage === $key ? 'active' : '' ?>">
           <span class="nav-icon"><?= $icon ?></span>
           <span><?= e($label) ?></span>
           <?php if ($key === 'quotes' && $badge > 0): ?>
             <span class="n-badge"><?= $badge ?></span>
           <?php endif ?>
-          <?php if ($key === 'notificacoes'): ?><span class="n-badge" data-prod-notifications <?= $prodBadge?'':'hidden' ?>><?= $prodBadge ?></span><?php endif ?>
         </a>
       <?php endforeach ?>
     </nav>
@@ -203,6 +204,12 @@ details.add-form>summary .btn{pointer-events:none}
       <h1><?= e($title) ?></h1>
       <div class="tb-right">
         <span class="tb-time" id="tb-time"></span>
+        <?php if (podeGerenciarProducao() && paginaPermitida(perfilAtual(), 'notificacoes.php')): ?>
+          <a href="/admin/notificacoes.php" class="tb-bell" title="Notificações" aria-label="Notificações" <?= $activePage === 'notificacoes' ? 'aria-current="page"' : '' ?>>
+            <span aria-hidden="true">🔔</span>
+            <span class="n-badge" data-prod-notifications <?= $prodBadge ? '' : 'hidden' ?>><?= $prodBadge ?></span>
+          </a>
+        <?php endif ?>
         <div class="user-chip">
           <div class="user-av"><?= strtoupper($user[0]) ?></div>
           <span><?= $user ?></span>

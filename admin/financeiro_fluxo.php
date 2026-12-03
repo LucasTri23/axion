@@ -2,6 +2,10 @@
 /**
  * Financeiro — Fluxo de caixa — OWASP A01, A03, A04, A09
  */
+if (($_GET['visao'] ?? '') === 'contas') {
+    require __DIR__ . '/financeiro_contas.php';
+    return;
+}
 require_once __DIR__ . '/_auth.php';
 require_once __DIR__ . '/_layout.php';
 require_once __DIR__ . '/_financeiro_filtros.php';
@@ -42,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             [$nota, $parcelas] = financeiroCompra($_POST);
             financeiroGravarCompra($db, $nota, $parcelas);
             redirect('/admin/financeiro_fluxo.php?' . http_build_query([
-                'saved' => 1, 'tipo' => 'SAIDA', 'q' => $nota['nfe'],
+                'saved' => 1, 'tipo' => 'SAIDA', 'nfe' => $nota['nfe'],
             ]) . '#lista-lancamentos');
         } catch (InvalidArgumentException $error) {
             $compraErro = $error->getMessage();
@@ -158,6 +162,8 @@ function qs(array $over = []): string {
 layout_start('Financeiro — Fluxo de caixa', 'financeiro');
 $finTab = 'fluxo';
 require __DIR__ . '/_financeiro_nav.php';
+$fluxoView = 'movimentacoes';
+require __DIR__ . '/_financeiro_fluxo_nav.php';
 ?>
 
 <?php if (isset($_GET['saved'])): ?><div class="alert alert-success">✔ Lançamento salvo com sucesso.</div><?php endif ?>
@@ -170,15 +176,15 @@ require __DIR__ . '/_financeiro_nav.php';
   <div class="kpi"><div class="kpi-label">Lançamentos</div><div class="kpi-val s"><?= (int)$totalRows ?></div></div>
 </div>
 
-<details class="card" id="form-compra" <?= $compraErro ? 'open' : '' ?>>
+<details class="card fin-entry" id="form-compra" <?= $compraErro || isset($_GET['nova_nota']) ? 'open' : '' ?>>
   <summary class="card-title">Cadastrar nota fiscal e parcelas</summary>
   <?php if ($compraErro): ?><p class="alert alert-error"><?= e($compraErro) ?></p><?php endif ?>
   <?php require __DIR__ . '/_financeiro_compra_form.php'; ?>
 </details>
 <script src="/js/financeiro-compras.js?v=1" defer></script>
 
-<div class="card" id="form-lancamento">
-  <div class="card-title"><?= $editRow ? '✏️ Editar lançamento #' . (int)$editRow['id'] : '➕ Novo lançamento' ?></div>
+<details class="card fin-entry" id="form-lancamento" <?= $editRow || isset($_GET['novo_lancamento']) ? 'open' : '' ?>>
+  <summary class="card-title"><?= $editRow ? 'Editar lançamento #' . (int)$editRow['id'] : 'Novo lançamento avulso' ?></summary>
   <form method="POST">
     <?= csrfField() ?>
     <input type="hidden" name="action" value="<?= $editRow ? 'edit' : 'add' ?>">
@@ -187,8 +193,9 @@ require __DIR__ . '/_financeiro_nav.php';
       <div class="fg">
         <label>Tipo</label>
         <select name="tipo" required>
-          <option value="SAIDA"   <?= (!$editRow || $editRow['tipo']==='SAIDA')   ? 'selected' : '' ?>>Saída</option>
-          <option value="ENTRADA" <?= ($editRow && $editRow['tipo']==='ENTRADA') ? 'selected' : '' ?>>Entrada</option>
+          <?php $tipoFormulario = $editRow['tipo'] ?? $filters['tipo']; ?>
+          <option value="SAIDA" <?= $tipoFormulario !== 'ENTRADA' ? 'selected' : '' ?>>Saída</option>
+          <option value="ENTRADA" <?= $tipoFormulario === 'ENTRADA' ? 'selected' : '' ?>>Entrada</option>
         </select>
       </div>
       <div class="fg">
@@ -229,13 +236,14 @@ require __DIR__ . '/_financeiro_nav.php';
       <?php if ($editRow): ?><a href="/admin/financeiro_fluxo.php" class="btn btn-ghost">Cancelar</a><?php endif ?>
     </div>
   </form>
-</div>
+</details>
 
 <div class="card" id="lista-lancamentos">
   <div class="tbl-header">
     <form method="GET" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <input type="text" name="q" value="<?= e($fQ) ?>" placeholder="Buscar descrição, cliente, NFe, OS…"
              style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:7px 12px;color:#fff;font-size:13px;outline:none;width:220px">
+      <label class="fg">Número da NF<input type="search" name="nfe" maxlength="50" value="<?= e($filters['nfe']) ?>"></label>
       <select name="tipo" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:7px 10px;color:#fff;font-size:13px">
         <option value="">Todos os tipos</option>
         <option value="ENTRADA" <?= $fTipo==='ENTRADA'?'selected':'' ?>>Entrada</option>

@@ -2,7 +2,7 @@
 /** Filtros compartilhados entre consulta, indicadores e exportação. */
 function financeiroFiltros(array $input): array {
     $f = [];
-    foreach (['tipo', 'centro', 'de', 'ate', 'mes', 'os', 'q', 'status', 'ordem', 'base', 'limite'] as $key) {
+    foreach (['tipo', 'centro', 'de', 'ate', 'mes', 'os', 'q', 'nfe', 'status', 'ordem', 'base', 'limite'] as $key) {
         $f[$key] = is_string($input[$key] ?? null) ? trim($input[$key]) : '';
     }
     foreach (['mes', 'de', 'ate'] as $key) {
@@ -58,6 +58,10 @@ function financeiroWhere(array $f, string $dateColumn = 'data_lancamento'): arra
     if ($f['q'] !== '') {
         $where[] = '(descricao LIKE ? OR cliente_fornecedor LIKE ? OR nfe LIKE ? OR os LIKE ? OR observacao LIKE ?)';
         array_push($params, ...array_fill(0, 5, '%' . $f['q'] . '%'));
+    }
+    if (($f['nfe'] ?? '') !== '') {
+        $where[] = 'nfe = ?';
+        $params[] = $f['nfe'];
     }
     $paid = "UPPER(TRIM(COALESCE(situacao,''))) = 'OK'";
     if ($f['status'] === 'quitado') $where[] = $paid;

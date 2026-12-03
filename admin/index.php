@@ -2,6 +2,15 @@
 require_once __DIR__ . '/_auth.php';
 require_once __DIR__ . '/_layout.php';
 
+if (($_GET['visao'] ?? '') === 'financeiro') {
+    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        $query = http_build_query(array_diff_key($_GET, ['visao' => true]));
+        redirect('/admin/financeiro.php' . ($query === '' ? '' : '?' . $query));
+    }
+    require __DIR__ . '/_financeiro_visao_geral.php';
+    return;
+}
+
 $db = db();
 
 $total    = (int)$db->query("SELECT COUNT(*) FROM quotes")->fetchColumn();
