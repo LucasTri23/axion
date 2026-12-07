@@ -99,5 +99,5 @@ layout_start('Produção — Romaneio ' . $r['numero'], 'producao');
   <?php if ($r['situacao'] === 'expedido'): ?><p class="rm-foot">Saída confirmada em <?= e(prodFmtDataHora($r['confirmado_em'])) ?>.</p><?php endif ?>
   <?php if ($r['situacao'] === 'cancelado'): ?><p class="rm-foot rm-cancel">ROMANEIO CANCELADO</p><?php endif ?>
 </article>
-<script src="/js/producao-os.js?v=20261207" defer></script>
+<script src="/js/producao-os.js?v=20261207b" defer></script>
 <?php layout_end(); ?>

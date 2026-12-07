@@ -177,6 +177,16 @@ layout_start('Painel', 'index');
   </a>
 </div>
 
+<?php
+require_once __DIR__ . '/_financeiro_semana.php';
+echo financeiroSemanaHtml($db, 'SAIDA', $_GET['semana'] ?? null, function (array $p): string {
+    if (isset($p['_lista'])) {
+        unset($p['_lista'], $p['semana']);
+        return '/admin/financeiro_fluxo.php?' . http_build_query(array_filter(['visao' => 'contas', 'tipo' => 'SAIDA'] + $p, fn($v) => $v !== null)) . '#lista';
+    }
+    return '/admin/index.php' . (!empty($p['semana']) ? '?semana=' . rawurlencode($p['semana']) : '');
+});
+?>
 <div class="dash-grid">
   <div class="dash-col">
     <section class="card" id="agenda" aria-labelledby="agenda-t">

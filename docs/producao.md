@@ -37,7 +37,7 @@ Peso total da linha = quantidade × peso unitário. Avanço da OS = soma(peso to
 
 ## Romaneio de expedição
 
-1. Na lista, marcar peças **fabricadas** (preparação, montagem, solda, acabamento e pintura em 100%) e clicar em **Gerar romaneio**. Informar data, transportador, placa e observação.
+1. Na lista, marcar peças **fabricadas** (preparação, montagem, solda e acabamento em 100%; a pintura é opcional, para peças que saem sem pintar) e clicar em **Gerar romaneio**. Informar data, transportador, placa e observação.
 2. O sistema numera automaticamente (RM-0001, RM-0002…), marca as peças com expedição 50% (status Romaneio) e abre o documento para imprimir ou salvar em PDF.
 3. Quando o caminhão sair, **Confirmar expedição** leva as peças a 100% (Expedido). **Cancelar romaneio** devolve as peças para a fabricação (expedição 0%).
 

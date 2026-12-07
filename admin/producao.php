@@ -398,7 +398,7 @@ else:
     <div class="frow"><div class="fg"><label>Data de saída</label><input type="date" name="data" value="<?= e(date('Y-m-d')) ?>"></div><div class="fg"><label>Placa</label><input name="placa" maxlength="20"></div></div>
     <div class="fg"><label>Transportador / motorista</label><input name="transportador" maxlength="150"></div>
     <div class="fg"><label>Observação</label><input name="observacao" maxlength="255"></div>
-    <p class="text-muted">As peças ficam "em romaneio" até você confirmar a saída na tela do romaneio. Só entram peças com a fabricação concluída.</p>
+    <p class="text-muted">As peças ficam "em romaneio" até você confirmar a saída na tela do romaneio. Só entram peças com preparação, montagem, solda e acabamento concluídos; a pintura é opcional.</p>
     <footer class="drawer-foot"><button type="button" class="btn btn-ghost" data-dialog-close>Cancelar</button><button class="btn btn-primary" type="submit"><?= icon('receipt') ?>Gerar romaneio</button></footer>
   </form>
 </dialog>
@@ -423,5 +423,5 @@ else:
 
 </div>
 <?php endif ?>
-<script src="/js/producao-os.js?v=20261207" defer></script>
+<script src="/js/producao-os.js?v=20261207b" defer></script>
 <?php layout_end(); ?>

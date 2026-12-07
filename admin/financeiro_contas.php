@@ -138,6 +138,14 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
     <?php endif ?>
   </section>
 <?php endif ?>
+<?php if (empty($_GET['revisar_lote']) && $filters['status'] !== 'quitado') {
+    require_once __DIR__ . '/_financeiro_semana.php';
+    echo financeiroSemanaHtml($db, $filters['tipo'] ?: 'SAIDA', $_GET['semana'] ?? null,
+        fn(array $p) => isset($p['_lista'])
+            ? $contasUrl(array_diff_key($p, ['_lista' => 1]) + ['page' => null]) . '#lista'
+            : $contasUrl($p + ['page' => null]),
+        $filters['os']);
+} ?>
 <div class="card fin-filters">
   <?php if(($filters['limite']??'')==='7'): ?><p class="text-muted">Mostrando vencimentos de amanhã até os próximos 7 dias. <a href="<?= e($contasUrl(['limite'=>''])) ?>">Ver todos os próximos vencimentos</a></p><?php endif ?>
   <h2 class="card-title"><?= $fluxoView === 'pagar' ? 'Contas a pagar' : ($fluxoView === 'receber' ? 'Contas a receber' : 'Contas a pagar e receber') ?></h2>
@@ -147,6 +155,36 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
       <a href="<?= e($contasUrl(['status' => $key, 'limite' => null])) ?>" <?= $estado === $key ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
     <?php endforeach ?>
   </nav>
+  <?php
+    $hojeP = new DateTimeImmutable(financeiroHoje());
+    $iniMes = $hojeP->modify('first day of this month');
+    $atalhos = [
+        'Esta semana' => [$hojeP->modify('monday this week')->format('Y-m-d'), $hojeP->modify('sunday this week')->format('Y-m-d')],
+        'Próxima semana' => [$hojeP->modify('monday next week')->format('Y-m-d'), $hojeP->modify('sunday next week')->format('Y-m-d')],
+        'Este mês' => [$iniMes->format('Y-m-d'), $iniMes->modify('last day of this month')->format('Y-m-d')],
+        'Próximo mês' => [$iniMes->modify('+1 month')->format('Y-m-d'), $iniMes->modify('+1 month')->modify('last day of this month')->format('Y-m-d')],
+        'Próximos 30 dias' => [$hojeP->format('Y-m-d'), $hojeP->modify('+30 days')->format('Y-m-d')],
+    ];
+    $deDia = strlen($filters['de']) === 7 ? $filters['de'] . '-01' : $filters['de'];
+    $ateDia = strlen($filters['ate']) === 7 ? (new DateTimeImmutable($filters['ate'] . '-01'))->modify('last day of this month')->format('Y-m-d') : $filters['ate'];
+    if ($filters['mes'] !== '') { $deDia = $filters['mes'] . '-01'; $ateDia = (new DateTimeImmutable($deDia))->modify('last day of this month')->format('Y-m-d'); }
+    $semPeriodo = $deDia === '' && $ateDia === '';
+  ?>
+  <form method="GET" action="/admin/financeiro_fluxo.php" class="fin-periodo" aria-label="Período de vencimento">
+    <?php foreach (array_merge($filters, ['visao' => 'contas']) as $key => $value): ?>
+      <?php if (!in_array($key, ['de', 'ate', 'mes'], true) && ($value !== '' || $key === 'status')): ?><input type="hidden" name="<?= e($key) ?>" value="<?= e($value) ?>"><?php endif ?>
+    <?php endforeach ?>
+    <span class="fin-periodo-rot">Vencimento</span>
+    <div class="fin-periodo-atalhos">
+      <a href="<?= e($contasUrl(['de' => null, 'ate' => null, 'mes' => null, 'page' => null])) ?>" <?= $semPeriodo ? 'aria-current="page"' : '' ?>>Qualquer data</a>
+      <?php foreach ($atalhos as $rot => [$d1, $d2]): ?>
+        <a href="<?= e($contasUrl(['de' => $d1, 'ate' => $d2, 'mes' => null, 'page' => null])) ?>" <?= $deDia === $d1 && $ateDia === $d2 ? 'aria-current="page"' : '' ?>><?= e($rot) ?></a>
+      <?php endforeach ?>
+    </div>
+    <span class="fin-periodo-datas"><label class="fin-periodo-campo">De <input type="date" name="de" value="<?= e($deDia) ?>"></label>
+    <label class="fin-periodo-campo">até <input type="date" name="ate" value="<?= e($ateDia) ?>"></label>
+    <button type="submit" class="btn btn-secondary btn-sm">Aplicar</button></span>
+  </form>
   <form method="GET" action="/admin/financeiro_fluxo.php" class="fin-nfe-search">
     <?php foreach (array_merge($filters, ['visao' => 'contas']) as $key => $value): ?>
       <?php if ($key !== 'nfe' && ($value !== '' || $key === 'status')): ?><input type="hidden" name="<?= e($key) ?>" value="<?= e($value) ?>"><?php endif ?>
@@ -160,6 +198,7 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
   <form method="GET" action="/admin/financeiro_fluxo.php" class="frow fin-filter-fields">
     <input type="hidden" name="visao" value="contas">
     <input type="hidden" name="nfe" value="<?= e($filters['nfe']) ?>">
+    <?php foreach (['de', 'ate'] as $k): if ($filters[$k] !== ''): ?><input type="hidden" name="<?= $k ?>" value="<?= e($filters[$k]) ?>"><?php endif; endforeach ?>
     <?php if(($filters['limite']??'')==='7'): ?><input type="hidden" name="limite" value="7"><?php endif ?>
     <div class="fg"><label>Mês de vencimento</label><input type="month" name="mes" value="<?= e($filters['mes']) ?>"></div>
     <div class="fg"><label>Obra / OS</label><select name="os"><option value="">Todas as obras</option><?php foreach ($obras as $obra): ?><option value="<?= e($obra['os']) ?>" <?= $filters['os'] === $obra['os'] ? 'selected' : '' ?>><?= e('OS ' . $obra['os'] . ($obra['nome'] !== '' ? ' — ' . $obra['nome'] : '')) ?></option><?php endforeach ?></select></div>
@@ -204,7 +243,7 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
       <?php if ($fluxoView !== 'pagar'): ?> · Entradas <strong><?= e(brl($tot['entradas'])) ?></strong><?php endif ?>
     </span>
   </div>
-  <table class="fin-accounts-table"><thead><tr><?php if (!$quitadas): ?><th>Seleção</th><?php endif ?><th>Conta</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
+  <table class="fin-accounts-table" id="lista"><thead><tr><?php if (!$quitadas): ?><th>Seleção</th><?php endif ?><th>Conta</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
   <?php foreach ($rows as $r): $paid = strtoupper(trim($r['situacao'] ?? '')) === 'OK'; ?>
     <tr id="conta-<?= (int)$r['id'] ?>" class="<?= in_array((int)$r['id'], $selectedIds, true) ? 'is-selected ' : '' ?><?= (int)$r['id'] === $destaque ? 'fin-account-highlight' : '' ?>">
       <?php if (!$quitadas): ?><td><input type="checkbox" class="fin-account-check" data-selection-id="<?= (int)$r['id'] ?>" aria-label="<?= e('Selecionar ' . ($r['descricao'] ?: $r['cliente_fornecedor']) . ' — ' . brl($r['tipo'] === 'ENTRADA' ? $r['valor_entrada'] : $r['valor_saida'])) ?>" <?= $paid ? 'disabled title="Conta já quitada"' : '' ?> <?= in_array((int)$r['id'], $selectedIds, true) ? 'checked' : '' ?>></td><?php endif ?>

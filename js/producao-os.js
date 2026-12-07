@@ -217,7 +217,7 @@
     const faltam = sel.filter(tr => tr.dataset.fab !== '1' || tr.dataset.status === 'romaneio' || tr.dataset.status === 'expedido');
     if (faltam.length) {
       const tags = faltam.slice(0, 6).map(tr => JSON.parse(tr.dataset.peca).tag || '#' + tr.dataset.pecaId).join(', ');
-      toast(`Só entram no romaneio peças fabricadas (até a pintura) e que ainda não foram para outro romaneio. Confira: ${tags}${faltam.length > 6 ? '…' : ''}`, false);
+      toast(`Só entram no romaneio peças com preparação, montagem, solda e acabamento em 100% (a pintura é opcional) e que ainda não estão em outro romaneio. Confira: ${tags}${faltam.length > 6 ? '…' : ''}`, false);
       return;
     }
     const dlg = document.getElementById('dlg-romaneio');

@@ -7,6 +7,8 @@ require_once __DIR__ . '/_producao.php';
 
 const PROD_ETAPAS_CURTAS = ['prep' => 'Prep', 'mont' => 'Mont', 'solda' => 'Solda', 'acab' => 'Acab', 'pint' => 'Pint', 'exd' => 'Exp'];
 const PROD_FABRICACAO = ['prep', 'mont', 'solda', 'acab', 'pint'];
+// Etapas que precisam estar em 100% para a peça entrar num romaneio (a pintura é opcional: há peças que saem sem pintar).
+const PROD_PRE_ROMANEIO = ['prep', 'mont', 'solda', 'acab'];
 const PROD_CAMPOS = ['data' => 'Data', 'avulsas' => 'Avulsas', 'descricao' => 'Descrição', 'tag' => 'TAG', 'desenho' => 'Desenho',
     'revisao' => 'Revisão', 'quantidade' => 'Quantidade', 'peso_unitario' => 'Peso unitário', 'responsavel_id' => 'Responsável', 'romaneio' => 'Romaneio'];
 
@@ -38,7 +40,7 @@ function prodStatusDeEtapas(array $e): string {
 }
 
 function prodFabricada(array $e): bool {
-    foreach (PROD_FABRICACAO as $k) if ((int)($e[$k] ?? 0) < 100) return false;
+    foreach (PROD_PRE_ROMANEIO as $k) if ((int)($e[$k] ?? 0) < 100) return false;
     return true;
 }
 
@@ -190,7 +192,7 @@ function prodCriarRomaneio(PDO $db, int $osId, array $ids, array $dados): int {
         $faltam = array_filter($pecas, fn($p) => !prodFabricada(prodEtapasDe($p)));
         if ($faltam) {
             $tags = array_map(fn($p) => $p['tag'] ?: '#' . $p['id'], array_slice($faltam, 0, 5));
-            throw new InvalidArgumentException('Só peças com a fabricação concluída (até a pintura) entram no romaneio. Faltam: ' . implode(', ', $tags) . (count($faltam) > 5 ? '…' : '') . '.');
+            throw new InvalidArgumentException('Só entram no romaneio peças com preparação, montagem, solda e acabamento concluídos (a pintura é opcional). Faltam: ' . implode(', ', $tags) . (count($faltam) > 5 ? '…' : '') . '.');
         }
         $numero = prodProximoRomaneio($db);
         $data = prodData((string)($dados['data'] ?? ''), false) ?? date('Y-m-d');

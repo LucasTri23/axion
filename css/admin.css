@@ -336,3 +336,45 @@ a.mini-item:hover strong{color:var(--orange-2)}
 .tb-back .ico{width:19px;height:19px}
 .page-back{display:flex;justify-content:flex-start;margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 .page-back .btn .ico{width:16px;height:16px}
+
+/* Semana de pagamentos */
+.fin-semana{margin-bottom:20px}
+.fs-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.fs-head .card-title{margin-bottom:2px}
+.fs-head p{font-size:12.5px}
+.fs-nav{display:flex;gap:6px}
+.fs-nav .btn{min-width:34px;justify-content:center;font-size:16px}
+.fs-resumo{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:flex-end;padding-bottom:16px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.fs-resumo>*{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:inherit}
+.fs-resumo span{font-size:12px;color:var(--muted);font-weight:600}
+.fs-resumo strong{font:700 18px/1.2 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.fs-resumo small{font-size:11.5px;color:var(--muted)}
+.fs-resumo .fs-big strong{font-size:28px;color:#ffb0b8;letter-spacing:-.02em}
+.fs-resumo .is-ok{color:#9df0c9}
+.fs-atraso{margin-left:auto;padding:8px 14px;border-radius:10px;background:var(--red-soft);border:1px solid rgba(255,122,133,.3)}
+.fs-atraso strong{color:var(--red)}
+.fs-atraso:hover{border-color:var(--red)}
+.fs-dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.fs-dia{display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.fs-dia.is-hoje{border-color:var(--orange);box-shadow:0 0 0 1px var(--orange) inset}
+.fs-dia.is-atraso .fs-dia-val{color:var(--red)}
+.fs-dia.is-vazio{opacity:.55}
+.fs-dia-top{display:flex;align-items:baseline;gap:6px;font-size:12px;color:var(--muted)}
+.fs-dia-top b{color:var(--text);font-size:13px}
+.fs-dia-top em{margin-left:auto;font-style:normal;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--orange)}
+.fs-dia-val{font:700 15px/1.2 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fs-dia-pago{font-size:11px;color:var(--green)}
+.fs-bar{display:flex;flex-direction:column-reverse;height:34px;border-radius:6px;background:rgba(255,255,255,.03);overflow:hidden;margin:2px 0 4px}
+.fs-bar i{display:block;width:100%}.fs-bar .o{background:linear-gradient(0deg,#e25563,#ff8f99)}.fs-bar .p{background:var(--green);opacity:.7}
+.fs-dia ul{list-style:none;display:flex;flex-direction:column;gap:4px}
+.fs-dia li{display:flex;flex-direction:column;font-size:11.5px;line-height:1.3;padding-top:4px;border-top:1px solid var(--line)}
+.fs-dia li span{color:var(--muted-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fs-dia li b{font-weight:650;font-variant-numeric:tabular-nums}
+.fs-dia li.is-pago span,.fs-dia li.is-pago b{color:var(--muted);text-decoration:line-through}
+.fs-mais,.fs-ver{font-size:11.5px;color:var(--blue);text-decoration:none}
+.fs-ver{margin-top:auto;padding-top:6px;font-weight:600}
+.fs-mais:hover,.fs-ver:hover{text-decoration:underline}
+@media(max-width:1100px){.fs-dias{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:640px){.fs-dias{grid-template-columns:1fr 1fr}.fs-resumo .fs-big strong{font-size:22px}.fs-atraso{margin-left:0}}
+.fs-dia.is-vazio .fs-bar{visibility:hidden}
+.fin-semana.is-receber .fs-big strong{color:#9df0c9}.fin-semana.is-receber .fs-bar .o{background:linear-gradient(0deg,#25b47c,#6fe8b6)}.fin-semana.is-receber .fs-dia.is-atraso .fs-dia-val{color:var(--red)}

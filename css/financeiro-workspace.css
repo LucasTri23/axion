@@ -358,3 +358,17 @@
   .fin-novo .fin-compra-parcela{grid-template-columns:32px 1fr 1fr;}
   .fin-novo .fin-compra-parcela [data-compra-remover]{grid-column:2/-1}
 }
+
+/* Período de vencimento (Contas) */
+.fin-periodo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.fin-periodo-rot{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.fin-periodo-atalhos{display:flex;flex-wrap:wrap;gap:6px}
+.fin-periodo-atalhos a{padding:6px 11px;border:1px solid var(--line);border-radius:99px;font-size:12.5px;font-weight:600;color:var(--muted-2);background:var(--surface);text-decoration:none;transition:.15s}
+.fin-periodo-atalhos a:hover{color:#fff;border-color:var(--line-2)}
+.fin-periodo-atalhos a[aria-current]{background:var(--orange);border-color:var(--orange);color:#1b1002}
+.fin-periodo-campo{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted-2)}
+.fin-periodo-campo input{height:34px;padding:0 8px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;color-scheme:dark}
+.fin-periodo-datas{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
+.fs-dia.is-vazio .fs-bar{visibility:hidden}
+
+@media(max-width:640px){.fin-periodo-datas{margin-left:0}}

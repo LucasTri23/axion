@@ -6,12 +6,15 @@ function financeiroFiltros(array $input): array {
         $f[$key] = is_string($input[$key] ?? null) ? trim($input[$key]) : '';
     }
     $f['os'] = financeiroOsNormal($f['os']);
-    foreach (['mes', 'de', 'ate'] as $key) {
-        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $f[$key])) $f[$key] = '';
+    if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $f['mes'])) $f['mes'] = '';
+    // Intervalo aceita mês (2026-10) ou dia exato (2026-10-15).
+    foreach (['de', 'ate'] as $key) {
+        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/', $f[$key])) $f[$key] = '';
     }
     // Um mês específico substitui o intervalo, evitando condições incompatíveis.
     if ($f['mes'] !== '') { $f['de'] = ''; $f['ate'] = ''; }
-    elseif ($f['de'] !== '' && $f['ate'] !== '' && $f['de'] > $f['ate']) {
+    elseif ($f['de'] !== '' && $f['ate'] !== ''
+        && (strlen($f['de']) === 7 ? $f['de'] . '-01' : $f['de']) > (strlen($f['ate']) === 7 ? $f['ate'] . '-31' : $f['ate'])) {
         [$f['de'], $f['ate']] = [$f['ate'], $f['de']];
     }
     if (!in_array($f['base'], ['emissao', 'vencimento'], true)) $f['base'] = '';
@@ -55,8 +58,11 @@ function financeiroWhere(array $f, string $dateColumn = 'data_lancamento'): arra
         $where[] = "$dateColumn >= ? AND $dateColumn < DATE_ADD(?, INTERVAL 1 MONTH)";
         array_push($params, $f['mes'] . '-01', $f['mes'] . '-01');
     }
-    if ($f['de'] !== '') { $where[] = "$dateColumn >= ?"; $params[] = $f['de'] . '-01'; }
-    if ($f['ate'] !== '') { $where[] = "$dateColumn < DATE_ADD(?, INTERVAL 1 MONTH)"; $params[] = $f['ate'] . '-01'; }
+    if ($f['de'] !== '') { $where[] = "$dateColumn >= ?"; $params[] = strlen($f['de']) === 7 ? $f['de'] . '-01' : $f['de']; }
+    if ($f['ate'] !== '') {
+        if (strlen($f['ate']) === 7) { $where[] = "$dateColumn < DATE_ADD(?, INTERVAL 1 MONTH)"; $params[] = $f['ate'] . '-01'; }
+        else { $where[] = "$dateColumn <= ?"; $params[] = $f['ate']; }
+    }
     if ($f['q'] !== '') {
         $where[] = '(descricao LIKE ? OR cliente_fornecedor LIKE ? OR nfe LIKE ? OR os LIKE ? OR observacao LIKE ?)';
         array_push($params, ...array_fill(0, 5, '%' . $f['q'] . '%'));
