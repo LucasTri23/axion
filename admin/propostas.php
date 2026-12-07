@@ -294,6 +294,11 @@ layout_start('Propostas Comerciais', 'propostas');
     $stmt = $db->prepare($sql);
     $stmt->execute($params);
     $lista = $stmt->fetchAll();
+    $osPorProposta = [];
+    try {
+        foreach ($db->query('SELECT id, numero, proposta_id FROM producao_os WHERE proposta_id IS NOT NULL') as $o) $osPorProposta[(int)$o['proposta_id']] = $o;
+    } catch (PDOException $e) { $osPorProposta = null; } // módulo de produção ainda não instalado
+    $podeOs = $osPorProposta !== null && in_array($_SESSION['perfil'] ?? 'admin', ['admin', 'pcp'], true);
 ?>
 
 <div class="alert alert-info">
@@ -348,6 +353,10 @@ layout_start('Propostas Comerciais', 'propostas');
           <td style="display:flex;gap:6px">
             <a href="/admin/propostas.php?id=<?= (int)$p['id'] ?>" class="btn btn-secondary btn-sm">✏️ Editar</a>
             <a href="/admin/proposta-imprimir.php?id=<?= (int)$p['id'] ?>" target="_blank" class="btn btn-primary btn-sm">🖨️ PDF</a>
+            <?php if ($podeOs): $osP = $osPorProposta[(int)$p['id']] ?? null; ?>
+              <?php if ($osP): ?><a href="/admin/producao.php?os=<?= (int)$osP['id'] ?>" class="btn btn-ghost btn-sm" title="Abrir a OS desta proposta">OS <?= e($osP['numero']) ?></a>
+              <?php else: ?><a href="/admin/producao.php?proposta=<?= (int)$p['id'] ?>" class="btn btn-ghost btn-sm" title="Cliente aprovou? Abra a OS já preenchida">+ Abrir OS</a><?php endif ?>
+            <?php endif ?>
             <form method="POST" style="display:inline" data-confirm="Excluir esta proposta permanentemente?">
               <?= csrfField() ?>
               <input type="hidden" name="action" value="delete">

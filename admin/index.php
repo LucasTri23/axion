@@ -85,6 +85,24 @@ $folhaPct = $folha['previsto'] > 0 ? min(100, round($folha['pago'] / $folha['pre
 $novos = (int)$db->query("SELECT COUNT(*) FROM quotes WHERE status='novo'")->fetchColumn();
 $andam = (int)$db->query("SELECT COUNT(*) FROM quotes WHERE status='andamento'")->fetchColumn();
 $pedidos = $db->query("SELECT id, name, company, service, status, created_at FROM quotes ORDER BY created_at DESC LIMIT 5")->fetchAll();
+// Produção: OS em andamento, ordenadas pelo prazo (atrasadas primeiro)
+$prodOs = null;
+try {
+    require_once __DIR__ . '/_producao_painel.php';
+    if (prodReady($db)) {
+        $resumos = prodResumoOs($db);
+        $prodOs = [];
+        foreach ($db->query('SELECT id, numero, cliente, titulo, prazo FROM producao_os') as $o) {
+            $r = $resumos[(int)$o['id']] ?? ['concluida' => false, 'avanco' => 0];
+            if ($r['concluida']) continue;
+            [$o['cls'], $o['txt']] = prodPrazo($o['prazo'], false);
+            $o['avanco'] = $r['avanco'];
+            $prodOs[] = $o;
+        }
+        usort($prodOs, fn($x, $y) => [($x['prazo'] ?: '9999'), $x['numero']] <=> [($y['prazo'] ?: '9999'), $y['numero']]);
+    }
+} catch (Throwable $e) { $prodOs = null; }
+$prodAtrasadas = $prodOs ? count(array_filter($prodOs, fn($o) => $o['cls'] === 'late')) : 0;
 $statusLabel = ['novo' => ['b-novo', 'Novo'], 'andamento' => ['b-andamento', 'Em andamento'],
     'concluido' => ['b-concluido', 'Concluído'], 'cancelado' => ['b-cancelado', 'Cancelado']];
 
@@ -247,6 +265,28 @@ layout_start('Painel', 'index');
       <?php endif ?>
     </section>
 
+    <?php if ($prodOs !== null): ?>
+    <section class="card" aria-labelledby="prod-t">
+      <div class="card-head">
+        <h2 class="card-title" id="prod-t"><?= icon('factory') ?>Produção</h2>
+        <a class="card-link" href="/admin/producao.php">Abrir PCP →</a>
+      </div>
+      <p class="text-muted" style="margin:-6px 0 8px"><?= count($prodOs) ?> OS em andamento<?= $prodAtrasadas ? ' · <b style="color:var(--red)">' . $prodAtrasadas . ' atrasada(s)</b>' : '' ?></p>
+      <?php if (!$prodOs): ?>
+        <p class="text-muted">Nenhuma OS em andamento.</p>
+      <?php else: ?>
+        <div class="mini-list">
+          <?php foreach (array_slice($prodOs, 0, 5) as $o): ?>
+            <a class="mini-item" href="/admin/producao.php?os=<?= (int)$o['id'] ?>">
+              <div style="flex:1;min-width:0"><strong>OS <?= e($o['numero']) ?> · <?= e($o['cliente']) ?></strong>
+                <span style="display:flex;align-items:center;gap:8px"><span class="progress" style="flex:1;margin:0"><i style="width:<?= round($o['avanco'], 1) ?>%"></i></span><?= e(prodFmtPct($o['avanco'])) ?></span></div>
+              <span class="badge <?= ['late' => 'b-cancelado', 'soon' => 'b-andamento'][$o['cls']] ?? 'b-concluido' ?>"><?= e($o['txt']) ?></span>
+            </a>
+          <?php endforeach ?>
+        </div>
+      <?php endif ?>
+    </section>
+    <?php endif ?>
     <section class="card" aria-labelledby="ped-t">
       <div class="card-head">
         <h2 class="card-title" id="ped-t"><?= icon('inbox') ?>Pedidos de orçamento</h2>

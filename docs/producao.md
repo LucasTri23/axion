@@ -17,9 +17,31 @@ Importação requer extensões PHP ZIP, XMLReader e SimpleXML. Documentos requer
 
 ## Avanço e pesos
 
-Cada etapa aceita 0, 25, 50, 75 ou 100%. O avanço da peça pondera preparação 15%, montagem 25%, solda 25%, acabamento 10%, pintura 15% e expedição 10%. Alterar para pintura conclui as quatro primeiras etapas; romaneio conclui também pintura; expedido conclui todas; voltar a pendente zera o avanço. Recuar para preparação zera pintura e expedição. Cada salvamento é auditado.
+Cada etapa aceita 0, 25, 50, 75 ou 100%. O avanço da peça pondera preparação 15%, montagem 25%, solda 25%, acabamento 10%, pintura 15% e expedição 10%.
 
-Peso total da linha = quantidade × peso unitário. Peso da OS e peso filtrado consideram as linhas correspondentes. A seleção soma as linhas marcadas do resultado atual; mudar o filtro limpa a seleção. Avanço da OS = soma(peso total da linha × avanço da linha) / peso total da OS. OS com peso total zero apresenta avanço zero até que os pesos sejam definidos.
+O status não é escolhido à mão: ele sai das etapas. Sem nenhuma etapa → Pendente; alguma etapa iniciada → Preparação; pintura iniciada → Pintura; expedição iniciada (peça num romaneio aberto) → Romaneio; expedição 100% → Expedido. Expedição 100% conclui todas as etapas.
+
+Peso total da linha = quantidade × peso unitário. Avanço da OS = soma(peso total da linha × avanço da linha) / peso total da OS. Se a OS ainda não tem peso, usa a média simples das peças.
+
+## Tela da OS
+
+- **Lista de OS**: cartões com avanço, prazo colorido (atrasada / vence em até 7 dias / no prazo), peças expedidas e peso. Abas Em andamento, Atrasadas, Concluídas, Todas e busca instantânea.
+- **Cabeçalho da OS**: anel de avanço, peças expedidas/total e peso. Os números se atualizam sozinhos a cada alteração.
+- **Filtros**: chips de status com contagem, busca por TAG/material/desenho/romaneio e filtro por responsável. Tudo filtra na hora, sem recarregar. A lista mostra 60 peças por vez ("Mostrar mais").
+- **Toque na etapa**: cada bolinha avança 25%. Em 100%, um novo toque pergunta se quer zerar. A expedição (EXP) não muda pela bolinha: ela muda pelo romaneio.
+- **Painel lateral**: clicar na peça abre o painel com todas as etapas e, para ADM/PCP, os dados técnicos. Ajudante vê os dados só para leitura e altera apenas as etapas de fabricação.
+- **Ações em lote**: marcar peças mostra a barra com quantidade e peso selecionado: concluir uma etapa, atribuir responsável (ADM/PCP) e gerar romaneio (ADM/PCP).
+- **Visões**: Lista, Quadro (colunas por status) e Modo galpão (botões grandes, para celular/tablet na fábrica). No celular a lista vira cartões.
+- **Proposta → OS**: na lista de propostas, "+ Abrir OS" abre o formulário já preenchido com cliente e serviço. Depois o botão vira "OS 1234".
+- **Painel inicial**: bloco Produção com as OS em andamento, ordenadas pelo prazo.
+
+## Romaneio de expedição
+
+1. Na lista, marcar peças **fabricadas** (preparação, montagem, solda, acabamento e pintura em 100%) e clicar em **Gerar romaneio**. Informar data, transportador, placa e observação.
+2. O sistema numera automaticamente (RM-0001, RM-0002…), marca as peças com expedição 50% (status Romaneio) e abre o documento para imprimir ou salvar em PDF.
+3. Quando o caminhão sair, **Confirmar expedição** leva as peças a 100% (Expedido). **Cancelar romaneio** devolve as peças para a fabricação (expedição 0%).
+
+Uma peça só entra em um romaneio aberto por vez. As tabelas `producao_romaneios` e `producao_romaneio_pecas` são criadas sozinhas no primeiro acesso à tela da OS.
 
 ## Auditoria e notificações
 
@@ -34,6 +56,9 @@ Executar com PHP disponível:
 ```
 php tests/producao_test.php
 php -l admin/producao.php
+php -l admin/producao_acao.php
+php -l admin/producao_romaneio.php
+php -l admin/_producao_painel.php
 php -l admin/producao_importar.php
 php -l admin/_producao_xlsx.php
 ```

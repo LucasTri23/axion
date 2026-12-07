@@ -14,6 +14,11 @@ const SYNC_MAX_BYTES = 8 * 1024 * 1024;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfVerify();
     $acao = $_POST['action'] ?? '';
+    // Planilhas grandes: mais tempo e memória que o padrão da hospedagem, quando ela permitir.
+    @set_time_limit(180);
+    $mem = trim((string)ini_get('memory_limit'));
+    $memMb = (int)$mem * (['G' => 1024, 'M' => 1, 'K' => 1 / 1024][strtoupper(substr($mem, -1))] ?? 1 / 1048576);
+    if ($mem !== '-1' && $memMb < 256) @ini_set('memory_limit', '256M');
     try {
         if ($acao === 'ler') {
             $up = $_FILES['planilha'] ?? null;
@@ -45,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $lista = fn($k) => array_values(array_filter((array)($_POST[$k] ?? []), 'is_numeric'));
             $feito = syncAplicar($db, $sync['plano'], [
-                'novos' => $lista('sel_novos'), 'baixar' => $lista('sel_baixar'),
+                'novos' => $lista('sel_novos'), 'baixar' => $lista('sel_baixar'), 'conferir' => $lista('sel_conferir'),
                 'folha' => $lista('sel_folha'), 'cadastro' => isset($_POST['sel_cadastro']),
             ], $sync['nome'], $sync['sha']);
             unset($_SESSION['fin_sync']);
@@ -56,11 +61,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $erro = $e->getMessage();
     } catch (Throwable $e) {
         error_log('[Axion importar planilha] ' . $e->getMessage());
-        $erro = 'Não foi possível ler ou gravar a planilha. Nada foi alterado. Confira o arquivo e tente de novo.';
+        // Tela restrita a administradores: mostrar a causa técnica ajuda a resolver problemas da hospedagem.
+        $erro = 'Não foi possível ler ou gravar a planilha. Nada foi alterado. Detalhe técnico: '
+            . get_class($e) . ' — ' . mb_substr($e->getMessage(), 0, 300) . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')'
+            . ' · PHP ' . PHP_VERSION . ' · memória ' . ini_get('memory_limit');
     }
 }
 
-$etapa = $_GET['etapa'] ?? '';
+$etapa = $_GET['etapa'] ?? (($_POST['action'] ?? '') === 'aplicar' ? 'conferir' : '');
 $sync = $_SESSION['fin_sync'] ?? null;
 if ($sync && time() - $sync['em'] > 3600) { unset($_SESSION['fin_sync']); $sync = null; }
 $feito = $etapa === 'pronto' ? ($_SESSION['fin_sync_feito'] ?? null) : null;
@@ -89,7 +97,7 @@ function syncTabela(array $itens, ?string $nome, callable $valor, callable $data
         $alerta = trim(($it['aviso'] ?? '') . (!empty($it['parecido']) ? ' Parecido com o lançamento ' . $it['parecido'] . ' já existente.' : ''));
         $marcado = $alerta === ''; ?>
         <tr class="<?= $grupo && !$marcado ? 'is-off' : '' ?>">
-          <?php if ($grupo): ?><td class="chk"><input type="checkbox" name="<?= e($nome) ?>[]" value="<?= (int)$it['linha'] ?>" data-check="<?= e($grupo) ?>" <?= $marcado ? 'checked' : '' ?> aria-label="Incluir linha <?= (int)$it['linha'] ?>"></td><?php endif ?>
+          <?php if ($grupo): ?><td class="chk"><input type="checkbox" name="<?= e($nome) ?>[]" value="<?= (int)($it['chave'] ?? $it['linha']) ?>" data-check="<?= e($grupo) ?>" <?= $marcado ? 'checked' : '' ?> aria-label="Incluir linha <?= (int)$it['linha'] ?>"></td><?php endif ?>
           <td class="mono text-muted"><?= (int)$it['linha'] ?></td>
           <td class="mono"><?= e($data($it['vencimento'])) ?><div class="td-sub">Emissão <?= e($data($it['emissao'])) ?></div></td>
           <td><strong><?= e($it['fornecedor'] ?: '—') ?></strong><div class="td-sub"><?= e($it['descricao']) ?></div></td>
@@ -172,7 +180,7 @@ layout_start('Financeiro — Importar planilha', 'financeiro');
 
   <div class="sync-sum">
     <div class="stat is-orange"><span class="stat-top">Novos lançamentos<?= icon('plus') ?></span><strong><?= count($novos) ?></strong><small><?= count($nPagas) ?> pagos · <?= count($nAbertas) ?> a pagar · <?= count($nEntradas) ?> entradas</small></div>
-    <div class="stat is-green"><span class="stat-top">Marcar como pagas<?= icon('check') ?></span><strong><?= count($cmp['baixar']) ?></strong><small><?= e(brl($soma($cmp['baixar']))) ?> que estavam em aberto</small></div>
+    <div class="stat is-green"><span class="stat-top">Marcar como pagas<?= icon('check') ?></span><strong><?= count($cmp['baixar']) + count(array_filter($cmp['conferir'], fn($i) => $i['aviso'] === '')) ?></strong><small><?= e(brl($soma($cmp['baixar']) + $soma(array_filter($cmp['conferir'], fn($i) => $i['aviso'] === '')))) ?> que estavam em aberto</small></div>
     <div class="stat is-blue"><span class="stat-top">Já no sistema<?= icon('list') ?></span><strong><?= count($cmp['iguais']) + count($cmp['pagos_no_sistema']) ?></strong><small>Ficam como estão</small></div>
     <div class="stat is-yellow"><span class="stat-top">Folha<?= icon('users') ?></span><strong><?= count($folhaNovos) ?></strong><small>pagamentos · <?= count($funcNovos) ?> funcionário(s) novo(s)</small></div>
   </div>
@@ -201,6 +209,13 @@ layout_start('Financeiro — Importar planilha', 'financeiro');
       <summary><span class="dot" style="background:var(--orange)"></span>Contas em aberto no sistema que ficaram verdes · serão marcadas como pagas<span class="count"><?= count($cmp['baixar']) ?> · <?= e(brl($soma($cmp['baixar']))) ?><?= icon('chevron', 'ico chev') ?></span></summary>
       <div class="sync-body"><?php syncTabela($cmp['baixar'], 'sel_baixar', $valor, $data, 'diferenca'); ?></div>
     </details>
+
+    <?php if ($cmp['conferir']): ?>
+    <details class="card sync-sec" open>
+      <summary><span class="dot" style="background:var(--yellow)"></span>Em aberto no sistema, mas pagas na planilha (escritas de outro jeito) · confira e marque como pagas<span class="count"><?= count($cmp['conferir']) ?> · <?= e(brl($soma($cmp['conferir']))) ?><?= icon('chevron', 'ico chev') ?></span></summary>
+      <div class="sync-body"><p class="text-muted" style="margin-bottom:10px">Mesmo valor e mesmo fornecedor ou NF de uma saída verde, mas com parcela, vencimento ou nome diferentes. Marcadas = a linha verde não corresponde a nenhuma outra conta. Desmarcadas = podem ser lançamentos duplicados no sistema.</p><?php syncTabela($cmp['conferir'], 'sel_conferir', $valor, $data, 'planilha'); ?></div>
+    </details>
+    <?php endif ?>
 
     <details class="card sync-sec">
       <summary><span class="dot" style="background:var(--muted)"></span>Já lançadas no sistema · nada muda<span class="count"><?= count($cmp['iguais']) + count($cmp['pagos_no_sistema']) ?><?= icon('chevron', 'ico chev') ?></span></summary>

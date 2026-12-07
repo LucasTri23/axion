@@ -23,7 +23,7 @@ function podeGerenciarProducao(): bool { return in_array(perfilAtual(), ['admin'
 function paginaPermitida(string $perfil, string $page): bool {
     if ($perfil === 'admin') return true;
     if (!in_array($perfil, ['pcp', 'ajudante'], true)) return false;
-    return in_array($page, ['producao.php', 'producao_arquivo.php', 'producao_importar.php', 'producao_alertas.php', 'notificacoes.php', 'logout.php'], true)
+    return in_array($page, ['producao.php', 'producao_acao.php', 'producao_romaneio.php', 'producao_arquivo.php', 'producao_importar.php', 'producao_alertas.php', 'notificacoes.php', 'logout.php'], true)
         && ($perfil !== 'ajudante' || !in_array($page,['producao_importar.php','producao_alertas.php','notificacoes.php'],true));
 }
 function inicioUsuario(): string { return perfilAtual() === 'admin' ? '/admin/index.php' : '/admin/producao.php'; }

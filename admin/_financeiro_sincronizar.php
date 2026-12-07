@@ -56,7 +56,8 @@ function syncPlanejar(array $sheets, ?array $faixa = null): array {
     $plano = ['lancamentos' => [], 'folha' => [], 'cadastros' => [], 'pendencias' => [], 'faixa' => $faixa];
     $vistos = [];
     foreach ($fluxo as $linha => $row) {
-        if ($faixa && ($linha < $faixa[0] || $linha > $faixa[1])) continue;
+        // Fora da área de impressão a linha não cria lançamentos, mas ainda serve para dar baixa no que já existe.
+        $fora = $faixa && ($linha < $faixa[0] || $linha > $faixa[1]);
         if ($linha === 1 || !array_intersect_key($row, array_flip(str_split('ABCDEFGHIJLM')))) continue;
         try {
             $entrada = financeiroCargaValor($row['I'] ?? '');
@@ -92,8 +93,10 @@ function syncPlanejar(array $sheets, ?array $faixa = null): array {
                     . ' da linha ' . $outraLinha . ($outroVenc ? ' (vence ' . date('d/m/Y', strtotime($outroVenc)) . ')' : '') . '.';
             }
             $vistos[$chave] = [$linha, $item['vencimento']];
+            if ($fora) { $item['fora_area'] = true; $item['aviso'] = ''; }
             $plano['lancamentos'][] = $item;
         } catch (InvalidArgumentException $error) {
+            if ($fora) continue;
             $plano['pendencias'][] = ['aba' => 'Fluxo de Caixa', 'linha' => $linha, 'motivo' => $error->getMessage(), 'original' => syncResumoLinha($row)];
         }
     }
@@ -205,8 +208,50 @@ function syncComparar(PDO $db, array $plano): array {
         $c = syncCentavos($r['tipo'] === 'ENTRADA' ? $r['valor_entrada'] : $r['valor_saida']);
         $parecidos[$r['tipo'] . '|' . $c][] = $r;
     }
-    $out = ['novos' => [], 'baixar' => [], 'iguais' => [], 'pagos_no_sistema' => []];
+    // Em aberto no sistema, mas com uma saída verde na planilha de mesmo valor e mesmo fornecedor/NF,
+    // escrita de outro jeito (parcela, vencimento ou nome diferentes). Liga cada conta a no máximo uma linha.
+    $verdes = [];
     foreach ($itens as $i => $it) {
+        if ($it['tipo'] === 'SAIDA' && $it['paga']) $verdes[syncCentavos($it['saida'])][] = $i;
+    }
+    $conferir = []; $vinculadas = [];
+    $abertas = array_filter($rows, fn($r) => $r['tipo'] === 'SAIDA' && !isset($usados[$r['id']])
+        && strtoupper(trim((string)$r['situacao'])) !== 'OK');
+    usort($abertas, fn($a, $b) => strcmp((string)$a['vencimento'], (string)$b['vencimento']));
+    foreach ($abertas as $r) {
+        $escolhido = null;
+        foreach ($verdes[syncCentavos($r['valor_saida'])] ?? [] as $i) {
+            $it = $itens[$i];
+            $mesmoForn = syncTexto($r['cliente_fornecedor']) !== '' && syncTexto($r['cliente_fornecedor']) === syncTexto($it['fornecedor']);
+            $mesmaNf = syncNf($it['nfe']) !== '' && syncNf($r['nfe']) === syncNf($it['nfe']);
+            if (!$mesmoForn && !$mesmaNf) continue;
+            if (isset($vinculadas[$i])) continue;
+            // Parcelas numeradas diferentes (1/3 x 2/3) são contas diferentes, não a mesma escrita de outro jeito.
+            if (preg_match('#^(\d+)/\d+$#', (string)$r['parcela'], $pa) && preg_match('#^(\d+)/\d+$#', (string)$it['parcela'], $pb)
+                && (int)$pa[1] !== (int)$pb[1]) continue;
+            // Prefere a linha verde que ainda não corresponde a nenhuma conta do sistema.
+            if ($escolhido === null || (isset($match[$escolhido]) && !isset($match[$i]))) $escolhido = $i;
+        }
+        if ($escolhido === null) continue;
+        $it = $itens[$escolhido];
+        $livre = !isset($match[$escolhido]);
+        if ($livre) $vinculadas[$escolhido] = (int)$r['id'];
+        $conferir[] = [
+            'id' => (int)$r['id'], 'fornecedor' => $r['cliente_fornecedor'], 'descricao' => $r['descricao'], 'nfe' => $r['nfe'],
+            'parcela' => $r['parcela'], 'vencimento' => $r['vencimento'], 'saida' => $r['valor_saida'], 'entrada' => '0.00', 'tipo' => 'SAIDA',
+            'linha' => $it['linha'], 'chave' => (int)$r['id'], 'emissao' => $r['data_lancamento'], 'os' => '', 'obs' => '',
+            'planilha' => 'Linha ' . $it['linha'] . ' verde · ' . $it['fornecedor'] . ($it['parcela'] ? ' · parc. ' . $it['parcela'] : '')
+                . ' · venc. ' . ($it['vencimento'] ? date('d/m/Y', strtotime($it['vencimento'])) : '—'),
+            'aviso' => $livre ? '' : 'Essa linha da planilha já corresponde à conta #' . $match[$escolhido] . '. Esta pode ser um lançamento duplicado no sistema.',
+        ];
+    }
+
+    $out = ['novos' => [], 'baixar' => [], 'iguais' => [], 'pagos_no_sistema' => [], 'conferir' => $conferir];
+    foreach ($itens as $i => $it) {
+        $fora = !empty($it['fora_area']);
+        // Linha verde ligada a uma conta em aberto: vira baixa dessa conta, não um lançamento novo.
+        if (isset($vinculadas[$i])) continue;
+        if ($fora && (!isset($match[$i]) || !($it['tipo'] === 'SAIDA' && $it['paga']))) continue;
         if (!isset($match[$i])) {
             $c = syncCentavos($it['tipo'] === 'ENTRADA' ? $it['entrada'] : $it['saida']);
             foreach ($parecidos[$it['tipo'] . '|' . $c] ?? [] as $r) {
@@ -228,6 +273,7 @@ function syncComparar(PDO $db, array $plano): array {
         if ($db_['vencimento'] !== $it['vencimento']) $dif[] = 'vencimento no sistema ' . ($db_['vencimento'] ? date('d/m/Y', strtotime($db_['vencimento'])) : '—');
         $it['diferenca'] = implode('; ', $dif);
         if ($it['tipo'] === 'SAIDA' && $it['paga'] && !$pagoDb) $out['baixar'][] = $it;
+        elseif ($fora) continue;
         elseif ($it['tipo'] === 'SAIDA' && !$it['paga'] && $pagoDb) $out['pagos_no_sistema'][] = $it;
         else $out['iguais'][] = $it + ['pago_sistema' => $pagoDb];
     }
@@ -304,6 +350,13 @@ function syncAplicar(PDO $db, array $plano, array $sel, string $origem, string $
             if (!isset($selBaixar[$it['linha']])) continue;
             $upd->execute([$it['id']]);
             if ($upd->rowCount()) { $feito['baixas']++; auditLog('update', 'centro_lancamentos', $it['id'], ['situacao' => 'OK', 'origem' => 'planilha ' . $origem . ' linha ' . $it['linha']]); }
+        }
+        // Contas em aberto que a planilha mostra pagas com outra parcela/vencimento/nome (conferidas na tela).
+        $selConferir = array_flip(array_map('intval', $sel['conferir'] ?? []));
+        foreach ($cmp['conferir'] ?? [] as $it) {
+            if (!isset($selConferir[$it['id']])) continue;
+            $upd->execute([$it['id']]);
+            if ($upd->rowCount()) { $feito['baixas']++; auditLog('update', 'centro_lancamentos', $it['id'], ['situacao' => 'OK', 'origem' => 'planilha ' . $origem . ' linha ' . $it['linha'] . ' (conferida)']); }
         }
 
         // Funcionários e folha
