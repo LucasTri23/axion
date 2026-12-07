@@ -348,7 +348,7 @@ layout_start('Propostas Comerciais', 'propostas');
           <td style="display:flex;gap:6px">
             <a href="/admin/propostas.php?id=<?= (int)$p['id'] ?>" class="btn btn-secondary btn-sm">✏️ Editar</a>
             <a href="/admin/proposta-imprimir.php?id=<?= (int)$p['id'] ?>" target="_blank" class="btn btn-primary btn-sm">🖨️ PDF</a>
-            <form method="POST" style="display:inline" onsubmit="return confirm('Excluir esta proposta permanentemente?')">
+            <form method="POST" style="display:inline" data-confirm="Excluir esta proposta permanentemente?">
               <?= csrfField() ?>
               <input type="hidden" name="action" value="delete">
               <input type="hidden" name="id" value="<?= (int)$p['id'] ?>">

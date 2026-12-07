@@ -14,6 +14,13 @@ function folhaVinculoDisponivel(PDO $db): bool {
     }
 }
 
+function folhaFuncaoDisponivel(PDO $db): bool {
+    static $ok = null;
+    if ($ok) return true;
+    try { $db->query('SELECT funcao FROM centro_funcionarios LIMIT 0'); return $ok = true; }
+    catch (PDOException $error) { return false; }
+}
+
 function folhaMes($value): string {
     $s=is_string($value)?$value:'';
     return preg_match('/^\d{4}-(0[1-9]|1[0-2])$/',$s)?$s:(new DateTimeImmutable('now',new DateTimeZone('America/Sao_Paulo')))->format('Y-m');

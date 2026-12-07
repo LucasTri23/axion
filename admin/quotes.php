@@ -91,7 +91,7 @@ if ($viewId > 0) {
         <button type="submit" form="form-delete" class="btn btn-danger btn-sm">🗑 Excluir</button>
       </div>
     </form>
-    <form id="form-delete" method="POST" onsubmit="return confirm('Excluir este pedido permanentemente?')">
+    <form id="form-delete" method="POST" data-confirm="Excluir este pedido permanentemente?">
       <?= csrfField() ?>
       <input type="hidden" name="action" value="delete">
       <input type="hidden" name="quote_id" value="<?= (int)$quote['id'] ?>">

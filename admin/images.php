@@ -160,13 +160,13 @@ layout_start('Editar Imagens', 'images');
           <label class="btn btn-secondary btn-sm" style="cursor:pointer">
             📁 Trocar
             <input type="file" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif"
-                   style="display:none" onchange="this.form.submit()">
+                   style="display:none" data-autosubmit>
           </label>
         </form>
         <!-- Reverter -->
         <?php if ($hasCustom): ?>
         <form method="POST" style="display:inline"
-              onsubmit="return confirm('Reverter para a imagem original?')">
+              data-confirm="Reverter para a imagem original?">
           <?= csrfField() ?>
           <input type="hidden" name="action" value="delete">
           <input type="hidden" name="image_key" value="<?= e($key) ?>">

@@ -5,6 +5,7 @@ function financeiroFiltros(array $input): array {
     foreach (['tipo', 'centro', 'de', 'ate', 'mes', 'os', 'q', 'nfe', 'status', 'ordem', 'base', 'limite'] as $key) {
         $f[$key] = is_string($input[$key] ?? null) ? trim($input[$key]) : '';
     }
+    $f['os'] = financeiroOsNormal($f['os']);
     foreach (['mes', 'de', 'ate'] as $key) {
         if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $f[$key])) $f[$key] = '';
     }
@@ -46,9 +47,10 @@ function financeiroHoje(): string {
 function financeiroWhere(array $f, string $dateColumn = 'data_lancamento'): array {
     if (!in_array($dateColumn, ['data_lancamento', 'vencimento', 'COALESCE(vencimento, data_lancamento)'], true)) throw new InvalidArgumentException('Campo de data inválido.');
     $where = []; $params = [];
-    foreach (['tipo', 'centro', 'os'] as $key) {
+    foreach (['tipo', 'centro'] as $key) {
         if ($f[$key] !== '') { $where[] = "$key = ?"; $params[] = $f[$key]; }
     }
+    if ($f['os'] !== '') { $where[] = financeiroOsSql('os') . ' = ?'; $params[] = $f['os']; }
     if ($f['mes'] !== '') {
         $where[] = "$dateColumn >= ? AND $dateColumn < DATE_ADD(?, INTERVAL 1 MONTH)";
         array_push($params, $f['mes'] . '-01', $f['mes'] . '-01');
@@ -86,11 +88,33 @@ function financeiroQuery(array $filters, array $overrides = []): string {
     return http_build_query(array_filter(array_merge($filters, $overrides), fn($v, $key) => $v !== null && ($v !== '' || $key === 'status'), ARRAY_FILTER_USE_BOTH));
 }
 
+const FINANCEIRO_OS_TIRAR = ['OS', ' ', '-', '.', ':', '#', 'º', '°'];
+
+/** Código da obra sem prefixo nem pontuação: "OS 2608", "os-2608" e "2608" viram "2608"; "-" vira vazio. */
+function financeiroOsNormal(?string $os): string {
+    return str_replace(FINANCEIRO_OS_TIRAR, '', mb_strtoupper(trim((string)$os), 'UTF-8'));
+}
+
+/** A mesma normalização em SQL, para filtrar também dados antigos gravados como "OS 2608". */
+function financeiroOsSql(string $col): string {
+    $sql = "UPPER(TRIM($col))";
+    foreach (FINANCEIRO_OS_TIRAR as $tirar) $sql = "REPLACE($sql, '$tirar', '')";
+    return $sql;
+}
+
+/** Obras para os filtros: uma por código normalizado, com o nome cadastrado quando houver. */
 function financeiroObras(PDO $db): array {
-    return $db->query("SELECT os, MAX(nome) AS nome FROM (
-        SELECT os, nome FROM centro_obras WHERE os <> ''
-        UNION ALL SELECT DISTINCT os, '' AS nome FROM centro_lancamentos WHERE os <> ''
-    ) obras GROUP BY os ORDER BY os")->fetchAll();
+    $obras = [];
+    $rows = $db->query("SELECT os, nome FROM centro_obras WHERE os <> ''
+        UNION ALL SELECT DISTINCT os, '' AS nome FROM centro_lancamentos WHERE os <> ''")->fetchAll();
+    foreach ($rows as $row) {
+        $os = financeiroOsNormal($row['os']);
+        if ($os === '') continue;
+        $nome = (string)($row['nome'] ?? '');
+        if (!isset($obras[$os]) || ($obras[$os]['nome'] === '' && $nome !== '')) $obras[$os] = ['os' => $os, 'nome' => $nome];
+    }
+    ksort($obras, SORT_NATURAL);
+    return array_values($obras);
 }
 
 function financeiroStatus(array $row): string {

@@ -322,7 +322,7 @@ if ($periodoId > 0):
                     <div class="fg"><button class="btn btn-primary btn-sm" type="submit">Salvar pagamento</button></div>
                   </form>
                 </details>
-                <form method="POST" onsubmit="return confirm('Excluir este pagamento?')">
+                <form method="POST" data-confirm="Excluir este pagamento?">
                   <?= csrfField() ?>
                   <input type="hidden" name="action" value="delete_pagamento">
                   <input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
@@ -393,7 +393,7 @@ if ($periodoId > 0):
                     <div class="fg"><button type="submit" class="btn btn-primary btn-sm">Salvar período</button></div>
                   </form>
                 </details>
-                <form method="POST" style="display:inline" onsubmit="return confirm('Excluir este período e todos os pagamentos lançados nele?')">
+                <form method="POST" style="display:inline" data-confirm="Excluir este período e todos os pagamentos lançados nele?">
                   <?= csrfField() ?>
                   <input type="hidden" name="action" value="delete_periodo">
                   <input type="hidden" name="id" value="<?= (int)$p['id'] ?>">

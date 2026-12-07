@@ -22,7 +22,7 @@ function lancamentoFromPost(array $p): array {
     return [
         'tipo'               => $tipo,
         'descricao'          => trim($p['descricao'] ?? ''),
-        'os'                 => trim($p['os'] ?? ''),
+        'os'                 => financeiroOsNormal($p['os'] ?? ''),
         'nfe'                => trim($p['nfe'] ?? ''),
         'cliente_fornecedor' => trim($p['cliente_fornecedor'] ?? ''),
         'parcela'            => trim($p['parcela'] ?? ''),
@@ -40,6 +40,18 @@ function lancamentoFromPost(array $p): array {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfVerify();
     $action = $_POST['action'] ?? '';
+
+    if ($action === 'novo') {
+        try {
+            [$base, $parcelas, $pago] = financeiroLancamentoNovo($_POST);
+            financeiroGravarLancamentos($db, $base, $parcelas, $pago);
+            redirect('/admin/financeiro_fluxo.php?' . http_build_query([
+                'saved' => 1, 'tipo' => $base['tipo'], 'q' => $base['cliente_fornecedor'],
+            ]) . '#lista-lancamentos');
+        } catch (InvalidArgumentException $error) {
+            $compraErro = $error->getMessage();
+        }
+    }
 
     if ($action === 'compra') {
         try {
@@ -176,14 +188,18 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
   <div class="kpi"><div class="kpi-label">Lançamentos</div><div class="kpi-val s"><?= (int)$totalRows ?></div></div>
 </div>
 
-<details class="card fin-entry" id="form-compra" <?= $compraErro || isset($_GET['nova_nota']) ? 'open' : '' ?>>
-  <summary class="card-title">Cadastrar nota fiscal e parcelas</summary>
-  <?php if ($compraErro): ?><p class="alert alert-error"><?= e($compraErro) ?></p><?php endif ?>
+<?php if (!$editRow):
+  $novoTipo = ($_GET['tipo'] ?? '') === 'ENTRADA' ? 'ENTRADA' : 'SAIDA';
+  $novoForma = isset($_GET['nova_nota']) ? 'parcelado' : 'avista';
+?>
+<details class="card fin-entry" id="form-lancamento" <?= $compraErro || isset($_GET['nova_nota']) || isset($_GET['novo_lancamento']) ? 'open' : '' ?>>
+  <summary class="card-title">Novo lançamento <span class="text-muted" style="font-weight:500;font-size:13px">· a pagar ou a receber, à vista ou parcelado</span></summary>
+  <?php if ($compraErro): ?><div data-toast-inline><p class="alert alert-error"><?= e($compraErro) ?></p></div><?php endif ?>
   <?php require __DIR__ . '/_financeiro_compra_form.php'; ?>
 </details>
-<script src="/js/financeiro-compras.js?v=1" defer></script>
-
-<details class="card fin-entry" id="form-lancamento" <?= $editRow || isset($_GET['novo_lancamento']) ? 'open' : '' ?>>
+<script src="/js/financeiro-compras.js?v=2" defer></script>
+<?php else: ?>
+<details class="card fin-entry" id="form-lancamento" open>
   <summary class="card-title"><?= $editRow ? 'Editar lançamento #' . (int)$editRow['id'] : 'Novo lançamento avulso' ?></summary>
   <form method="POST">
     <?= csrfField() ?>
@@ -237,6 +253,7 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
     </div>
   </form>
 </details>
+<?php endif ?>
 
 <div class="card" id="lista-lancamentos">
   <div class="tbl-header">
@@ -255,7 +272,7 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
       </select>
       <div class="fg"><label>Pesquisar pela data de</label><select name="base"><option value="vencimento" <?= $filters['base'] === 'vencimento' ? 'selected' : '' ?>>Vencimento (ou emissão, se vazio)</option><option value="emissao" <?= $filters['base'] === 'emissao' ? 'selected' : '' ?>>Emissão</option></select></div>
       <div class="fg"><label>Mês específico</label><input type="month" name="mes" value="<?= e($fMes) ?>"></div>
-      <div class="fg"><label>Obra / OS</label><select name="os"><option value="">Todas as obras</option><?php foreach ($obrasFiltro as $obra): ?><option value="<?= e($obra['os']) ?>" <?= $fOs === $obra['os'] ? 'selected' : '' ?>><?= e($obra['os'] . ' — ' . ($obra['nome'] ?: 'Sem nome')) ?></option><?php endforeach ?></select></div>
+      <div class="fg"><label>Obra / OS</label><select name="os"><option value="">Todas as obras</option><?php foreach ($obrasFiltro as $obra): ?><option value="<?= e($obra['os']) ?>" <?= $fOs === $obra['os'] ? 'selected' : '' ?>><?= e('OS ' . $obra['os'] . ($obra['nome'] !== '' ? ' — ' . $obra['nome'] : '')) ?></option><?php endforeach ?></select></div>
       <details <?= $fDe || $fAte ? 'open' : '' ?>><summary style="cursor:pointer;font-size:13px">Ou pesquisar por intervalo de meses</summary><div class="frow" style="margin-top:8px"><div class="fg"><label>De</label><input type="month" name="de" value="<?= e($fDe) ?>"></div><div class="fg"><label>Até</label><input type="month" name="ate" value="<?= e($fAte) ?>"></div></div></details>
       <div class="fg"><label>Situação</label><select name="status"><?php foreach (['' => 'Todas', 'pendente' => 'Em aberto', 'quitado' => 'Pagas / recebidas', 'vencido' => 'Vencidas', 'hoje' => 'Vencem hoje', 'proximos' => 'A vencer', 'sem_vencimento' => 'Sem vencimento'] as $key => $label): ?><option value="<?= e($key) ?>" <?= $filters['status'] === $key ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach ?></select></div>
       <button type="submit" class="btn btn-ghost btn-sm">🔍 Filtrar</button>
@@ -282,7 +299,7 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
             <td><span class="badge <?= $r['tipo']==='ENTRADA'?'b-concluido':'b-cancelado' ?>"><?= $r['tipo']==='ENTRADA'?'Entrada':'Saída' ?></span></td>
             <td class="td-name"><?= e($r['descricao']) ?><?php if($r['observacao']): ?><div class="td-sub"><?= e($r['observacao']) ?></div><?php endif ?></td>
             <td style="font-size:12.5px"><?= e($r['cliente_fornecedor'] ?: '—') ?></td>
-            <td style="font-size:12.5px"><?= e($r['os'] ?: '—') ?></td>
+            <td style="font-size:12.5px"><?= e(financeiroOsNormal($r['os']) ?: '—') ?></td>
             <td style="font-size:12px;color:var(--gray)"><?= e($r['vencimento'] ? date('d/m/Y', strtotime($r['vencimento'])) : '—') ?></td>
             <td class="mono" style="text-align:right"><?= $r['valor_entrada'] > 0 ? '<span class="money-in">'.e(brl($r['valor_entrada'])).'</span>' : '—' ?></td>
             <td class="mono" style="text-align:right"><?= $r['valor_saida'] > 0 ? '<span class="money-out">'.e(brl($r['valor_saida'])).'</span>' : '—' ?></td>
@@ -290,7 +307,7 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
             <td><span class="badge" style="background:rgba(255,255,255,.06);color:var(--gray2)"><?= e($r['centro']) ?></span></td>
             <td style="white-space:nowrap">
               <a href="/admin/financeiro_fluxo.php?edit=<?= (int)$r['id'] ?>&<?= qs() ?>" class="btn btn-secondary btn-sm">✏️</a>
-              <form method="POST" style="display:inline" onsubmit="return confirm('Excluir este lançamento permanentemente?')">
+              <form method="POST" style="display:inline" data-confirm="Excluir este lançamento permanentemente?">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="delete">
                 <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">

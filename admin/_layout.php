@@ -1,18 +1,87 @@
 <?php
 /**
  * Layout compartilhado do painel admin
- * Uso: layout_start('Título', 'page-key');  ...HTML...  layout_end();
+ * Uso: layout_start('Seção — Título', 'page-key');  ...HTML...  layout_end();
  */
 
+/** Ícones de traço (24×24) usados no menu e nos botões. */
+function icon(string $name, string $class = 'ico'): string {
+    static $paths = [
+        'home'     => '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+        'chart'    => '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
+        'out'      => '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
+        'in'       => '<path d="M17 7 7 17"/><path d="M16 17H7V8"/>',
+        'list'     => '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+        'users'    => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+        'repeat'   => '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+        'building' => '<path d="M3 21h18"/><path d="M5 21V8l7-5 7 5v13"/><path d="M9 21v-5h6v5"/><path d="M9 11h.01M15 11h.01"/>',
+        'spray'    => '<path d="M3 7h3M3 3l2 2M3 11l2-2"/><rect x="9" y="9" width="8" height="12" rx="2"/><path d="M11 9V5h4v4M12 5V3"/>',
+        'upload'   => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+        'inbox'    => '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+        'file'     => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
+        'factory'  => '<path d="M2 20V9l6 4V9l6 4V4h6v16z"/><path d="M2 20h20"/>',
+        'type'     => '<path d="M4 7V4h16v3"/><path d="M9 20h6M12 4v16"/>',
+        'image'    => '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+        'shield'   => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+        'settings' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+        'logout'   => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+        'menu'     => '<path d="M4 6h16M4 12h16M4 18h16"/>',
+        'bell'     => '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+        'plus'     => '<path d="M12 5v14M5 12h14"/>',
+        'receipt'  => '<path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 2 2V2l-2 2-3-2-3 2-3-2-3 2-3-2z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+        'check'    => '<path d="M20 6 9 17l-5-5"/>',
+        'calendar' => '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+        'alert'    => '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/>',
+        'clock'    => '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+        'wallet'   => '<path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3v4a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V5"/>',
+        'chevron'  => '<path d="m9 18 6-6-6-6"/>',
+        'back'     => '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
+        'sheet'    => '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+    ];
+    return '<svg class="' . $class . '" viewBox="0 0 24 24" aria-hidden="true">' . ($paths[$name] ?? '') . '</svg>';
+}
+
+/** Menu lateral: grupos → [chave, rótulo, link, ícone]. */
 $NAV = [
-    'index'      => ['📊', 'Dashboard',       'index.php'],
-    'quotes'     => ['📋', 'Pedidos',         'quotes.php'],
-    'propostas'  => ['📄', 'Propostas',       'propostas.php'],
-    'financeiro' => ['💰', 'Financeiro',      'financeiro.php'],
-    'producao'   => ['🏭', 'Produção / PCP', 'producao.php'],
-    'usuarios'   => ['👥', 'Usuários', 'usuarios.php'],
-    'settings'   => ['⚙️', 'Configurações',   'settings.php'],
+    ''              => [['index', 'Painel', 'index.php', 'home']],
+    'Financeiro'    => [
+        ['fin-geral',    'Visão geral',          'financeiro.php', 'chart'],
+        ['fin-pagar',    'Contas a pagar',       'financeiro_fluxo.php?visao=contas&tipo=SAIDA&status=pendente', 'out'],
+        ['fin-receber',  'Contas a receber',     'financeiro_fluxo.php?visao=contas&tipo=ENTRADA&status=pendente', 'in'],
+        ['fin-mov',      'Movimentações',        'financeiro_fluxo.php', 'list'],
+        ['fin-func',     'Funcionários e folha', 'financeiro_funcionarios.php', 'users'],
+        ['fin-import',   'Importar planilha',    'financeiro_importar.php', 'upload'],
+    ],
+    'Comercial'     => [
+        ['quotes',    'Pedidos de orçamento', 'quotes.php', 'inbox'],
+        ['propostas', 'Propostas',            'propostas.php', 'file'],
+    ],
+    'Produção'      => [['producao', 'Produção / PCP', 'producao.php', 'factory']],
+    'Site e acesso' => [
+        ['content',  'Textos do site',  'content.php', 'type'],
+        ['images',   'Imagens do site', 'images.php', 'image'],
+        ['usuarios', 'Usuários',        'usuarios.php', 'shield'],
+        ['settings', 'Configurações',   'settings.php', 'settings'],
+    ],
 ];
+
+/** Descobre o item ativo do menu pela página e pelos filtros da URL. */
+function navAtivo(string $activePage): string {
+    $script = basename($_SERVER['SCRIPT_NAME'] ?? '');
+    if ($script === 'financeiro_fluxo.php') {
+        if (($_GET['visao'] ?? '') === 'contas') {
+            return ['SAIDA' => 'fin-pagar', 'ENTRADA' => 'fin-receber'][$_GET['tipo'] ?? ''] ?? 'fin-pagar';
+        }
+        return 'fin-mov';
+    }
+    $map = [
+        'financeiro.php' => 'fin-geral', 'financeiro_funcionarios.php' => 'fin-func', 'financeiro_folha.php' => 'fin-func',
+        'financeiro_recorrentes.php' => 'fin-rec', 'financeiro_obras.php' => 'fin-obras', 'financeiro_jato.php' => 'fin-jato',
+        'financeiro_importar.php' => 'fin-import', 'financeiro_pendencias.php' => 'fin-import',
+        'producao_importar.php' => 'producao', 'notificacoes.php' => 'producao',
+    ];
+    return $map[$script] ?? $activePage;
+}
 
 function navBadge(): int {
     static $n = -1;
@@ -23,197 +92,126 @@ function navBadge(): int {
     return $n;
 }
 
+/** Quantidade de contas a pagar vencidas (selo vermelho do menu). */
+function navVencidas(): int {
+    try {
+        $s = db()->prepare("SELECT COUNT(*) FROM centro_lancamentos
+            WHERE tipo='SAIDA' AND UPPER(TRIM(COALESCE(situacao,''))) <> 'OK' AND vencimento < ?");
+        $s->execute([(new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d')]);
+        return (int)$s->fetchColumn();
+    } catch (PDOException $error) {
+        return 0;
+    }
+}
+
 function layout_start(string $title, string $activePage): void {
     global $NAV;
+    $perfil = perfilAtual();
+    $isAdmin = $perfil === 'admin';
     $financeiroStyles = $activePage === 'financeiro';
-    $badge = perfilAtual() === 'admin' ? navBadge() : 0;
+    $active = navAtivo($activePage);
+    $badges = $isAdmin ? ['quotes' => [navBadge(), ''], 'fin-pagar' => [navVencidas(), 'is-red']] : [];
     $prodBadge = 0;
     if (producaoDisponivel(db()) && podeGerenciarProducao()) {
         $s = db()->prepare('SELECT COUNT(*) FROM producao_notificacoes WHERE user_id=? AND lida_em IS NULL');
         $s->execute([$_SESSION['user_id']]); $prodBadge = (int)$s->fetchColumn();
     }
-    $user  = e($_SESSION['username'] ?? 'Admin');
+    $user = (string)($_SESSION['username'] ?? 'Admin');
+    $parts = explode(' — ', $title, 2);
+    [$section, $heading] = count($parts) === 2 ? $parts : ['', $title];
+    // Voltar: histórico do navegador quando veio do próprio painel; senão, a seção do menu (ou o início).
+    $aqui = basename($_SERVER['SCRIPT_NAME'] ?? '');
+    $inicio = inicioUsuario();
+    $voltarPara = $inicio;
+    foreach ($NAV as $navItems) foreach ($navItems as [$navKey, , $navHref]) {
+        if ($navKey === $active && '/admin/' . $navHref !== ($_SERVER['REQUEST_URI'] ?? '')) $voltarPara = '/admin/' . $navHref;
+    }
+    $GLOBALS['layoutVoltar'] = $aqui !== basename(strtok($inicio, '?')) ? $voltarPara : null;
+    $perfilLabel = ['admin' => 'Administrador', 'pcp' => 'PCP', 'ajudante' => 'Ajudante'][$perfil] ?? ucfirst($perfil);
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<link rel="icon" type="image/png" href="/img/logo.png?v=20261019">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
 <title><?= e($title) ?> — Axion Admin</title>
-<link rel="stylesheet" href="/css/notificacoes.css?v=20261019">
+<link rel="icon" type="image/png" href="/img/logo.png?v=20261019">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Bebas+Neue&display=swap" rel="stylesheet">
-<style>
-:root{--navy:#080F1E;--dark:#0D1B3E;--mid:#132E6A;--orange:#E8751A;--orange2:#FF8F2C;--sky:#3AAFE4;--white:#fff;--gray:#7B8899;--gray2:#B8C4D0;--green:#22c55e;--red:#ef4444;--yellow:#f59e0b;--sw:220px}
-*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
-html,body{height:100%;font-family:'Inter',sans-serif;background:var(--navy);color:var(--white);overflow-x:hidden}
-a{color:inherit;text-decoration:none}
-/* Layout */
-.layout{display:flex;height:100vh;overflow:hidden}
-/* Sidebar */
-.sidebar{width:var(--sw);background:#050B16;border-right:1px solid rgba(58,175,228,.1);display:flex;flex-direction:column;flex-shrink:0}
-.sb-head{padding:22px 18px 16px;border-bottom:1px solid rgba(255,255,255,.06);display:flex;align-items:center;gap:10px}
-.sb-head img{height:32px}
-.sb-badge{background:linear-gradient(135deg,var(--orange),var(--orange2));border-radius:5px;padding:2px 8px;font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase}
-.sb-nav{flex:1;padding:10px 0;overflow-y:auto}
-.nav-item{display:flex;align-items:center;gap:11px;padding:11px 18px;color:var(--gray);font-size:13.5px;font-weight:500;cursor:pointer;transition:.2s;position:relative;border:none;background:none;width:100%;text-align:left}
-.nav-item:hover{color:#fff;background:rgba(255,255,255,.04)}
-.nav-item.active{color:#fff;background:rgba(58,175,228,.1)}
-.nav-item.active::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:3px;background:var(--orange);border-radius:0 3px 3px 0}
-.nav-icon{font-size:15px;width:20px;text-align:center}
-.n-badge{margin-left:auto;background:var(--orange);color:#fff;border-radius:100px;padding:2px 8px;font-size:11px;font-weight:700}
-.sb-foot{padding:14px 18px;border-top:1px solid rgba(255,255,255,.06)}
-.btn-logout{display:flex;align-items:center;gap:9px;width:100%;padding:10px 14px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:9px;color:#fca5a5;font-size:13px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:.25s}
-.btn-logout:hover{background:rgba(239,68,68,.2)}
-/* Main */
-.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
-.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 28px;height:60px;background:#060D1A;border-bottom:1px solid rgba(58,175,228,.1);flex-shrink:0}
-.topbar h1{font-family:'Bebas Neue',sans-serif;font-size:21px;letter-spacing:1px}
-.tb-right{display:flex;align-items:center;gap:16px}
-.tb-bell{position:relative;display:grid;place-items:center;width:40px;height:40px;border:1px solid rgba(255,255,255,.16);border-radius:10px;color:var(--gray2);font-size:17px}
-.tb-bell:hover,.tb-bell[aria-current="page"]{color:#fff;background:rgba(58,175,228,.12)}
-.tb-bell .n-badge{position:absolute;top:-5px;right:-6px;margin:0;padding:1px 5px;line-height:15px}
-.tb-bell .n-badge[hidden]{display:none}
-.tb-time{font-size:12px;color:var(--gray)}
-.user-chip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:100px;padding:5px 14px}
-.user-av{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--orange),var(--orange2));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
-.user-chip span{font-size:12.5px;color:var(--gray2)}
-.page-area{flex:1;overflow-y:auto;padding:26px 28px}
-/* Cards */
-.card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:22px 24px;margin-bottom:22px}
-.card-title{font-size:15px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px}
-/* KPIs */
-.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
-.kpi{background:linear-gradient(145deg,rgba(19,46,106,.3),rgba(13,27,62,.5));border:1px solid rgba(58,175,228,.1);border-radius:13px;padding:20px}
-.kpi-label{font-size:11.5px;color:var(--gray);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
-.kpi-val{font-family:'Bebas Neue',sans-serif;font-size:42px;line-height:1}
-.kpi-val.o{color:var(--orange)}.kpi-val.s{color:var(--sky)}.kpi-val.g{color:var(--green)}.kpi-val.y{color:var(--yellow)}
-/* Table */
-.tbl-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px}
-.filter-pills{display:flex;gap:8px;flex-wrap:wrap}
-.fpill{padding:6px 16px;border-radius:100px;font-size:12.5px;font-weight:600;border:1px solid rgba(255,255,255,.12);background:transparent;color:var(--gray2);cursor:pointer;text-decoration:none;transition:.2s;font-family:'Inter',sans-serif}
-.fpill:hover{border-color:var(--sky);color:var(--sky)}
-.fpill.active{background:linear-gradient(135deg,var(--orange),var(--orange2));border-color:transparent;color:#fff}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-thead th{padding:11px 14px;text-align:left;font-size:11px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:.6px;border-bottom:1px solid rgba(255,255,255,.07)}
-tbody tr{border-bottom:1px solid rgba(255,255,255,.04);transition:.2s}
-tbody tr:hover{background:rgba(255,255,255,.025)}
-tbody td{padding:13px 14px;vertical-align:middle}
-.td-name{font-weight:600}.td-sub{font-size:12px;color:var(--gray);margin-top:2px}
-/* Badges */
-.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:100px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
-.badge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
-.b-novo{background:rgba(58,175,228,.15);color:var(--sky);border:1px solid rgba(58,175,228,.3)}
-.b-andamento{background:rgba(245,158,11,.12);color:var(--yellow);border:1px solid rgba(245,158,11,.25)}
-.b-concluido{background:rgba(34,197,94,.12);color:var(--green);border:1px solid rgba(34,197,94,.25)}
-.b-cancelado{background:rgba(239,68,68,.1);color:#fca5a5;border:1px solid rgba(239,68,68,.25)}
-/* Buttons */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;box-sizing:border-box;padding:10px 20px;border-radius:9px;font-size:13.5px;line-height:20px;font-weight:600;border:1px solid transparent;cursor:pointer;font-family:'Inter',sans-serif;transition:background .18s,border-color .18s,box-shadow .18s;text-decoration:none;vertical-align:middle}
-.btn-primary{background:linear-gradient(135deg,var(--orange),var(--orange2));color:#fff}
-.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(232,117,26,.4)}
-.btn-secondary{background:rgba(58,175,228,.1);border:1px solid rgba(58,175,228,.2);color:var(--sky)}
-.btn-secondary:hover{background:rgba(58,175,228,.2)}
-.btn-danger{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);color:#fca5a5}
-.btn-danger:hover{background:rgba(239,68,68,.2)}
-.btn-ghost{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--gray2)}
-.btn-ghost:hover{border-color:var(--gray2);color:#fff}
-.btn-sm{min-height:34px;padding:6px 12px;font-size:12px;line-height:20px}
-/* Forms */
-.fg{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
-.fg label{font-size:11.5px;font-weight:600;color:var(--gray2);letter-spacing:.4px;text-transform:uppercase}
-.fg input,.fg select,.fg textarea{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:11px 14px;color:#fff;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:.25s}
-.fg textarea{min-height:80px;resize:vertical}
-.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--sky);background:rgba(58,175,228,.05)}
-.fg select option{background:#0D1B3E}
-.frow{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-/* Alerts */
-.alert{border-radius:9px;padding:11px 16px;font-size:13.5px;margin-bottom:16px}
-.alert-error{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);color:#fca5a5}
-.alert-success{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.25);color:#86efac}
-.alert-info{background:rgba(58,175,228,.08);border:1px solid rgba(58,175,228,.2);color:var(--sky)}
-/* Empty */
-.empty{text-align:center;padding:52px 20px;color:var(--gray)}
-.empty-icon{font-size:44px;margin-bottom:10px}
-/* Image cards */
-.img-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
-.img-card{border:1px solid rgba(255,255,255,.08);border-radius:13px;overflow:hidden;background:rgba(255,255,255,.02)}
-.img-preview{height:130px;overflow:hidden;position:relative;background:#0D1B3E}
-.img-preview img{width:100%;height:100%;object-fit:cover}
-.img-preview .no-img{display:flex;align-items:center;justify-content:center;height:100%;font-size:30px;color:var(--gray)}
-.img-body{padding:12px 14px}
-.img-body h4{font-size:13px;font-weight:600;margin-bottom:3px}
-.img-body p{font-size:11.5px;color:var(--gray);margin-bottom:10px}
-.img-actions{display:flex;gap:8px}
-/* Detail view */
-.detail-grid{display:grid;grid-template-columns:140px 1fr;gap:8px 12px;font-size:13.5px}
-.detail-grid dt{color:var(--gray);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;padding-top:2px}
-.detail-box{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:8px;padding:12px 14px;color:var(--gray2);line-height:1.7;font-size:13.5px;margin-top:6px}
-/* Financeiro */
-.money-in{color:var(--green);font-weight:600}
-.money-out{color:var(--red);font-weight:600}
-.hbar-row{display:grid;grid-template-columns:150px 1fr 100px;align-items:center;gap:10px;padding:6px 0}
-.hbar-row .lbl{font-size:12.5px;color:var(--gray2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hbar-track{height:9px;background:rgba(255,255,255,.06);border-radius:5px;overflow:hidden}
-.hbar-fill{height:100%;border-radius:5px}
-.hbar-row .val{font-size:12px;text-align:right;color:var(--gray2)}
-details.add-form{margin-bottom:18px}
-details.add-form>summary{cursor:pointer;list-style:none}
-details.add-form>summary::-webkit-details-marker{display:none}
-details.add-form>summary .btn{pointer-events:none}
-.mono{font-variant-numeric:tabular-nums}
-.text-muted{color:var(--gray);font-size:12px}
-
-/* Responsive */
-@media(max-width:900px){.kpi-grid{grid-template-columns:repeat(2,1fr)}.frow{grid-template-columns:1fr}}
-@media(max-width:680px){.sidebar{width:58px}.nav-item span:not(.nav-icon){display:none}.sb-badge{display:none}.sb-head img{height:26px}}
-</style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/admin.css?v=20261207b">
+<link rel="stylesheet" href="/css/notificacoes.css?v=20261019">
 <?php if ($financeiroStyles): ?>
-<link rel="stylesheet" href="/css/financeiro-workspace.css?v=20261203b">
+<link rel="stylesheet" href="/css/financeiro-workspace.css?v=20261207c">
 <?php endif ?>
 </head>
 <body class="<?= $financeiroStyles ? 'fin-workspace' : ($activePage === 'producao' ? 'prod-workspace' : '') ?>">
 <div class="layout">
-  <aside class="sidebar">
-    <div class="sb-head">
-      <img src="/img/logo.png" alt="Axion" onerror="this.style.display='none'">
-      <span class="sb-badge">ADM</span>
-    </div>
+  <aside class="sidebar" id="sidebar" aria-label="Menu principal">
+    <a class="sb-head" href="<?= e(inicioUsuario()) ?>">
+      <img src="/img/logo.png" alt="">
+      <span class="sb-brand"><strong>AXION</strong><small>Painel interno</small></span>
+    </a>
     <nav class="sb-nav">
-      <?php foreach ($NAV as $key => [$icon, $label, $href]): ?>
-        <?php if (!paginaPermitida(perfilAtual(), $href)) continue; ?>
-        <a href="/admin/<?= $href ?>" class="nav-item <?= $activePage === $key ? 'active' : '' ?>">
-          <span class="nav-icon"><?= $icon ?></span>
-          <span><?= e($label) ?></span>
-          <?php if ($key === 'quotes' && $badge > 0): ?>
-            <span class="n-badge"><?= $badge ?></span>
-          <?php endif ?>
-        </a>
+      <?php foreach ($NAV as $group => $items):
+        $items = array_filter($items, fn($item) => paginaPermitida($perfil, strtok($item[2], '?')));
+        if (!$items) continue; ?>
+        <div class="sb-group">
+          <?php if ($group !== ''): ?><span class="sb-label"><?= e($group) ?></span><?php endif ?>
+          <?php foreach ($items as [$key, $label, $href, $ico]): ?>
+            <a href="/admin/<?= e($href) ?>" class="nav-item<?= $active === $key ? ' active' : '' ?>"<?= $active === $key ? ' aria-current="page"' : '' ?>>
+              <?= icon($ico) ?><span><?= e($label) ?></span>
+              <?php if (!empty($badges[$key][0])): ?><span class="n-badge <?= $badges[$key][1] ?>" title="<?= $key === 'fin-pagar' ? 'Contas vencidas' : 'Pedidos novos' ?>"><?= (int)$badges[$key][0] ?></span><?php endif ?>
+            </a>
+          <?php endforeach ?>
+        </div>
       <?php endforeach ?>
     </nav>
     <div class="sb-foot">
-      <form method="POST" action="/admin/logout.php">
-        <?= csrfField() ?>
-        <button type="submit" class="btn-logout">🚪 <span>Sair</span></button>
-      </form>
+      <div class="sb-user">
+        <span class="user-av" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($user, 0, 1))) ?></span>
+        <div><strong><?= e($user) ?></strong><small><?= e($perfilLabel) ?></small></div>
+        <form method="POST" action="/admin/logout.php">
+          <?= csrfField() ?>
+          <button type="submit" class="btn-logout" title="Sair" aria-label="Sair"><?= icon('logout') ?></button>
+        </form>
+      </div>
     </div>
   </aside>
+  <div class="sb-scrim" data-nav-close></div>
 
   <div class="main">
     <header class="topbar">
-      <h1><?= e($title) ?></h1>
+      <div class="tb-left">
+        <button type="button" class="tb-icon tb-menu" data-nav-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Abrir menu"><?= icon('menu') ?></button>
+        <?php if ($GLOBALS['layoutVoltar']): ?><a class="tb-icon tb-back" href="<?= e($GLOBALS['layoutVoltar']) ?>" data-back title="Voltar" aria-label="Voltar"><?= icon('back') ?></a><?php endif ?>
+        <div class="tb-title">
+          <?php if ($section !== ''): ?><small><?= e($section) ?></small><?php endif ?>
+          <h1><?= e($heading) ?></h1>
+        </div>
+      </div>
       <div class="tb-right">
-        <span class="tb-time" id="tb-time"></span>
-        <?php if (podeGerenciarProducao() && paginaPermitida(perfilAtual(), 'notificacoes.php')): ?>
-          <a href="/admin/notificacoes.php" class="tb-bell" title="Notificações" aria-label="Notificações" <?= $activePage === 'notificacoes' ? 'aria-current="page"' : '' ?>>
-            <span aria-hidden="true">🔔</span>
+        <?php if ($isAdmin): ?>
+          <details class="tb-new">
+            <summary class="btn btn-primary btn-sm"><?= icon('plus') ?><span>Novo</span></summary>
+            <div class="tb-pop">
+              <a href="/admin/financeiro_fluxo.php?nova_nota=1#form-lancamento"><?= icon('receipt') ?>Conta parcelada (nota fiscal)</a>
+              <a href="/admin/financeiro_fluxo.php?novo_lancamento=1#form-lancamento"><?= icon('out') ?>Conta a pagar</a>
+              <a href="/admin/financeiro_fluxo.php?novo_lancamento=1&amp;tipo=ENTRADA#form-lancamento"><?= icon('in') ?>Conta a receber</a>
+              <a href="/admin/financeiro_funcionarios.php?novo=1#editar-cadastro"><?= icon('users') ?>Funcionário</a>
+              <hr>
+              <a href="/admin/propostas.php"><?= icon('file') ?>Proposta comercial</a>
+              <a href="/admin/financeiro_importar.php"><?= icon('upload') ?>Importar planilha</a>
+            </div>
+          </details>
+        <?php endif ?>
+        <?php if (podeGerenciarProducao() && paginaPermitida($perfil, 'notificacoes.php')): ?>
+          <a href="/admin/notificacoes.php" class="tb-icon" title="Notificações" aria-label="Notificações" <?= $activePage === 'notificacoes' ? 'aria-current="page"' : '' ?>>
+            <?= icon('bell') ?>
             <span class="n-badge" data-prod-notifications <?= $prodBadge ? '' : 'hidden' ?>><?= $prodBadge ?></span>
           </a>
         <?php endif ?>
-        <div class="user-chip">
-          <div class="user-av"><?= strtoupper($user[0]) ?></div>
-          <span><?= $user ?></span>
-        </div>
       </div>
     </header>
     <div class="page-area">
@@ -222,17 +220,13 @@ details.add-form>summary .btn{pointer-events:none}
 
 function layout_end(): void {
 ?>
+    <?php if (!empty($GLOBALS['layoutVoltar'])): ?>
+      <div class="page-back"><a class="btn btn-ghost" href="<?= e($GLOBALS['layoutVoltar']) ?>" data-back><?= icon('back') ?>Voltar</a></div>
+    <?php endif ?>
     </div><!-- .page-area -->
   </div><!-- .main -->
 </div><!-- .layout -->
-<script>
-(function clock(){
-  const el = document.getElementById('tb-time');
-  if (!el) return;
-  el.textContent = new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-  setTimeout(clock, 10000);
-})();
-</script>
+<script src="/js/admin.js?v=20261207b" defer></script>
 <script src="/js/notificacoes.js?v=20261019" defer></script>
 <?php if(podeGerenciarProducao()): ?><script src="/js/producao-alertas.js?v=20261019" defer></script><?php endif ?>
 </body>

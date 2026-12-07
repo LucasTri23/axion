@@ -42,6 +42,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw $error;
         }
     }
+    if (($_POST['retorno'] ?? '') === 'painel') {
+        redirect('/admin/index.php?' . http_build_query($retorno ? ['baixada' => $retorno['baixada'] ?? '', 'tipo' => $retorno['tipo'] ?? ''] : []) . '#agenda');
+    }
     redirect($contasUrl($retorno));
 }
 [$where, $params] = financeiroWhere($filters, 'vencimento');
@@ -159,7 +162,7 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
     <input type="hidden" name="nfe" value="<?= e($filters['nfe']) ?>">
     <?php if(($filters['limite']??'')==='7'): ?><input type="hidden" name="limite" value="7"><?php endif ?>
     <div class="fg"><label>Mês de vencimento</label><input type="month" name="mes" value="<?= e($filters['mes']) ?>"></div>
-    <div class="fg"><label>Obra / OS</label><select name="os"><option value="">Todas as obras</option><?php foreach ($obras as $obra): ?><option value="<?= e($obra['os']) ?>" <?= $filters['os'] === $obra['os'] ? 'selected' : '' ?>><?= e($obra['os'] . ' — ' . ($obra['nome'] ?: 'Sem nome')) ?></option><?php endforeach ?></select></div>
+    <div class="fg"><label>Obra / OS</label><select name="os"><option value="">Todas as obras</option><?php foreach ($obras as $obra): ?><option value="<?= e($obra['os']) ?>" <?= $filters['os'] === $obra['os'] ? 'selected' : '' ?>><?= e('OS ' . $obra['os'] . ($obra['nome'] !== '' ? ' — ' . $obra['nome'] : '')) ?></option><?php endforeach ?></select></div>
     <div class="fg"><label>Tipo de conta</label><select name="tipo"><option value="">Pagar e receber</option><option value="SAIDA" <?= $filters['tipo'] === 'SAIDA' ? 'selected' : '' ?>>A pagar</option><option value="ENTRADA" <?= $filters['tipo'] === 'ENTRADA' ? 'selected' : '' ?>>A receber</option></select></div>
     <div class="fg"><label>Situação</label><select name="status"><?php foreach (array_replace($statuses, ['quitado' => $historicoLabel]) as $key => $label): ?><option value="<?= e($key) ?>" <?= $filters['status'] === $key ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach ?></select></div>
     <div class="fg"><label>Buscar descrição, cliente ou documento</label><input type="text" name="q" value="<?= e($filters['q']) ?>"></div>
@@ -173,7 +176,7 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
   </div>
 </div>
 <?php if (!$quitadas && ($rows || $selection['quantidade'])): ?>
-<section class="fin-selection fin-selection-compact" aria-label="Total das contas selecionadas" data-fin-selection data-csrf="<?= e(csrfToken()) ?>">
+<section class="fin-selection fin-selection-compact<?= $selection['quantidade'] ? ' has-items' : '' ?>" aria-label="Total das contas selecionadas" data-fin-selection data-csrf="<?= e(csrfToken()) ?>">
   <div class="fin-selection-heading">
     <h2>Selecionadas <span data-selection-count><?= (int)$selection['quantidade'] ?></span></h2>
     <div class="fin-account-actions">
@@ -207,7 +210,7 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
       <?php if (!$quitadas): ?><td><input type="checkbox" class="fin-account-check" data-selection-id="<?= (int)$r['id'] ?>" aria-label="<?= e('Selecionar ' . ($r['descricao'] ?: $r['cliente_fornecedor']) . ' — ' . brl($r['tipo'] === 'ENTRADA' ? $r['valor_entrada'] : $r['valor_saida'])) ?>" <?= $paid ? 'disabled title="Conta já quitada"' : '' ?> <?= in_array((int)$r['id'], $selectedIds, true) ? 'checked' : '' ?>></td><?php endif ?>
       <td><strong><?= e($r['descricao'] ?: ($r['cliente_fornecedor'] ?: 'Sem descrição')) ?></strong>
         <?php if ($r['descricao'] && $r['cliente_fornecedor']): ?><div class="td-sub"><?= e($r['cliente_fornecedor']) ?></div><?php endif ?>
-        <?php $dadosConta = array_filter([$r['nfe'] ? 'NF ' . $r['nfe'] : '', $r['parcela'] ? 'Parcela ' . $r['parcela'] : '', $r['os'] ? 'OS ' . $r['os'] : '']); ?>
+        <?php $dadosConta = array_filter([trim($r['nfe'], ' -') !== '' ? 'NF ' . $r['nfe'] : '', $r['parcela'] ? 'Parcela ' . $r['parcela'] : '', trim($r['os'], ' -') !== '' ? 'OS ' . $r['os'] : '']); ?>
         <?php if ($dadosConta): ?><div class="td-sub"><?= e(implode(' · ', $dadosConta)) ?></div><?php endif ?>
       </td>
       <td><?= e($r['vencimento'] ? date('d/m/Y', strtotime($r['vencimento'])) : 'Sem data') ?>
@@ -232,5 +235,5 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
   </div>
   <?php endif ?>
 </div>
-<script src="/js/financeiro-contas.js" defer></script>
+<script src="/js/financeiro-contas.js?v=20261207b" defer></script>
 <?php layout_end(); ?>

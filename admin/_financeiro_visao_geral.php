@@ -128,14 +128,13 @@ require __DIR__ . '/_financeiro_nav.php';
   <h2>Movimentação financeira</h2>
   <div class="fin-actions">
     <a class="btn btn-secondary" href="/admin/financeiro_exportar.php?<?= e(financeiroQuery($filters)) ?>">Exportar Excel</a>
-    <a class="btn btn-secondary" href="/admin/financeiro_fluxo.php?novo_lancamento=1#form-lancamento">+ Lançamento avulso</a>
-    <a class="btn btn-primary" href="/admin/financeiro_fluxo.php?nova_nota=1#form-compra">+ Nota fiscal</a>
+    <a class="btn btn-primary" href="/admin/financeiro_fluxo.php?novo_lancamento=1#form-lancamento">+ Novo lançamento</a>
   </div>
 </div>
 <div class="card fin-overview-filters">
   <form method="GET" action="/admin/financeiro.php" class="fin-filter-bar">
     <div class="fg"><label for="fin-mes">Mês de emissão</label><input id="fin-mes" type="month" name="mes" value="<?= e($filters['mes']) ?>"></div>
-    <div class="fg"><label for="fin-os">Obra / OS</label><select id="fin-os" name="os"><option value="">Todas as obras</option><?php foreach ($obrasFiltro as $obra): ?><option value="<?= e($obra['os']) ?>" <?= $filters['os'] === $obra['os'] ? 'selected' : '' ?>><?= e($obra['os'] . ' — ' . ($obra['nome'] ?: 'Sem nome')) ?></option><?php endforeach ?></select></div>
+    <div class="fg"><label for="fin-os">Obra / OS</label><select id="fin-os" name="os"><option value="">Todas as obras</option><?php foreach ($obrasFiltro as $obra): ?><option value="<?= e($obra['os']) ?>" <?= $filters['os'] === $obra['os'] ? 'selected' : '' ?>><?= e('OS ' . $obra['os'] . ($obra['nome'] !== '' ? ' — ' . $obra['nome'] : '')) ?></option><?php endforeach ?></select></div>
     <div class="fin-actions"><button type="submit" class="btn btn-secondary">Aplicar filtros</button><a class="btn btn-ghost" href="/admin/financeiro.php">Limpar</a></div>
   </form>
 </div>
@@ -224,7 +223,7 @@ require __DIR__ . '/_financeiro_nav.php';
                 <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
               </form>
               <button type="submit" form="<?= $fid ?>" class="btn btn-secondary btn-sm">Salvar</button>
-              <form method="POST" style="display:inline" onsubmit="return confirm('Excluir este custo fixo?')">
+              <form method="POST" style="display:inline" data-confirm="Excluir este custo fixo?">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="delete_fixo">
                 <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">

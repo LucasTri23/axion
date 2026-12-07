@@ -27,6 +27,7 @@
   function render(data) {
     selected = new Set(data.items.map(item => item.id));
     panel.querySelector('[data-selection-count]').textContent = String(data.quantidade);
+    panel.classList.toggle('has-items', data.quantidade > 0);
     panel.querySelector('[data-selection-pay]').textContent = currency.format(data.pagar / 100);
     panel.querySelector('[data-selection-receive]').textContent = currency.format(data.receber / 100);
     list.replaceChildren();

@@ -119,7 +119,7 @@ layout_start('Editar Textos', 'content');
     <div style="display:flex;gap:10px;margin-top:8px">
       <button type="submit" class="btn btn-primary">💾 Salvar Hero</button>
       <button type="submit" name="reset" value="1" class="btn btn-ghost"
-        onclick="return confirm('Restaurar textos do Hero ao padrão original?')">↩ Restaurar Padrão</button>
+        data-confirm="Restaurar textos do Hero ao padrão original?">↩ Restaurar Padrão</button>
     </div>
   </form>
 </div>
@@ -139,7 +139,7 @@ layout_start('Editar Textos', 'content');
     <div style="display:flex;gap:10px">
       <button type="submit" class="btn btn-primary">💾 Salvar Sobre</button>
       <button type="submit" name="reset" value="1" class="btn btn-ghost"
-        onclick="return confirm('Restaurar textos?')">↩ Restaurar Padrão</button>
+        data-confirm="Restaurar textos?">↩ Restaurar Padrão</button>
     </div>
   </form>
 </div>
@@ -176,7 +176,7 @@ layout_start('Editar Textos', 'content');
     <div style="display:flex;gap:10px;margin-top:14px">
       <button type="submit" class="btn btn-primary">💾 Salvar Diferenciais</button>
       <button type="submit" name="reset" value="1" class="btn btn-ghost"
-        onclick="return confirm('Restaurar diferenciais?')">↩ Restaurar Padrão</button>
+        data-confirm="Restaurar diferenciais?">↩ Restaurar Padrão</button>
     </div>
   </form>
 </div>
@@ -206,22 +206,9 @@ layout_start('Editar Textos', 'content');
     <div style="display:flex;gap:10px">
       <button type="submit" class="btn btn-primary">💾 Salvar Contato</button>
       <button type="submit" name="reset" value="1" class="btn btn-ghost"
-        onclick="return confirm('Restaurar contato?')">↩ Restaurar Padrão</button>
+        data-confirm="Restaurar contato?">↩ Restaurar Padrão</button>
     </div>
   </form>
 </div>
-
-<script>
-document.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach(b => {
-      b.className = b === btn ? 'btn btn-primary btn-sm tab-btn' : 'btn btn-ghost btn-sm tab-btn';
-    });
-    document.querySelectorAll('.tab-panel').forEach(p => {
-      p.style.display = p.id === 'tab-' + btn.dataset.tab ? '' : 'none';
-    });
-  });
-});
-</script>
 
 <?php layout_end(); ?>

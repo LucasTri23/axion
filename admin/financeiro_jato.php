@@ -145,7 +145,7 @@ require __DIR__ . '/_financeiro_nav.php';
             <td class="mono" style="text-align:right"><?= e(brl($r['vr_total'])) ?></td>
             <td style="white-space:nowrap">
               <a href="/admin/financeiro_jato.php?edit=<?= (int)$r['id'] ?>" class="btn btn-secondary btn-sm">✏️</a>
-              <form method="POST" style="display:inline" onsubmit="return confirm('Excluir este registro?')">
+              <form method="POST" style="display:inline" data-confirm="Excluir este registro?">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="delete">
                 <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">

@@ -40,6 +40,16 @@ php tools/financeiro_carga_inicial.php "/caminho-privado/planilha.xlsx" --aplica
 
 A carga exige que as tabelas de lançamentos e de folha estejam vazias. Execute-a antes de liberar o novo financeiro para uso. Em um ambiente que já contém registros, preserve o banco existente e faça a carga em uma base inicial separada para conferência antes de trocar a conexão de produção. As linhas ambíguas ficam na tela **Conferir planilha**, com a indicação da aba e da linha original.
 
+## Importar planilha (banco já em uso)
+
+Em **Financeiro → Importar planilha** (`admin/financeiro_importar.php`, perfil admin), envie o XLSX atualizado. Nada é gravado antes da confirmação:
+
+1. **Enviar**: o arquivo é lido e comparado com o banco. A prévia fica na sessão por 1 hora.
+2. **Conferir**: a tela separa saídas pagas (verde ou OK), saídas em aberto, entradas, contas que a planilha já mostra como pagas e que o sistema ainda mostra em aberto (marcar como pagas), lançamentos já existentes e, por fim, funcionários e folha (Custos Fixos). Linhas com aviso ou com um lançamento parecido no banco começam desmarcadas.
+3. **Aplicar**: grava só o que estiver marcado. Entradas entram sempre em aberto, para conferência uma a uma em Contas a receber. Pagamentos da folha entram como "a confirmar".
+
+A comparação usa tipo, valor, parcela, vencimento e fornecedor; depois, NF; depois, emissão. Reenviar a mesma planilha não duplica nada. Na primeira importação, a coluna `funcao` é criada em `financeiro_funcionarios`. Os dados de cadastro (função, PIX, banco) só preenchem campos vazios. A importação não envia e-mails de baixa.
+
 ## Resumo de e-mail
 
 Na instalação existente, crie a tabela da fila antes de configurar o SMTP.

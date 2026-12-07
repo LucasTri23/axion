@@ -190,7 +190,7 @@ if ($obraId > 0):
                     <div class="fg"><button type="submit" class="btn btn-primary btn-sm">Salvar custo</button></div>
                   </form>
                 </details>
-                <form method="POST" onsubmit="return confirm('Excluir este custo?')">
+                <form method="POST" data-confirm="Excluir este custo?">
                   <?= csrfField() ?>
                   <input type="hidden" name="action" value="delete_custo">
                   <input type="hidden" name="id" value="<?= (int)$c['id'] ?>">
@@ -245,7 +245,7 @@ if ($obraId > 0):
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <a href="/admin/financeiro_obras.php?obra_id=<?= (int)$o['id'] ?>" class="btn btn-secondary btn-sm">Ver custos</a>
               <a class="btn btn-secondary btn-sm" href="/admin/financeiro_obras.php?edit_obra=<?= (int)$o['id'] ?>#<?= $fid ?>">✏️ Editar</a>
-              <form method="POST" onsubmit="return confirm('Excluir esta obra e todos os custos lançados nela?')">
+              <form method="POST" data-confirm="Excluir esta obra e todos os custos lançados nela?">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="delete_obra">
                 <input type="hidden" name="id" value="<?= (int)$o['id'] ?>">
