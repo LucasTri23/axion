@@ -41,13 +41,28 @@ function prodLerXlsx(string $file): array {
         if(!$sheetPath)throw new InvalidArgumentException('Nenhuma aba de fabricação encontrada.');
         $strings=[];
         if($zip->locateName('xl/sharedStrings.xml')!==false)foreach(prodXlsxStream($zip,'xl/sharedStrings.xml') as $si){$text='';foreach($si->xpath('.//*[local-name()="t"]') as $t)$text.=(string)$t;$strings[]=$text;if(count($strings)>300000)throw new InvalidArgumentException('Planilha com textos demais. Separe por OS.');}
-        $aliases=['DATA'=>'data','GRD'=>'data','AVULSAS'=>'avulsas','DESCRICAODOMATERIAL'=>'descricao','DESCRICAOMATERIAL'=>'descricao','TAG'=>'tag','NDESENHO'=>'desenho','NODESENHO'=>'desenho','NUMERODESENHO'=>'desenho','PESO'=>'peso_unitario','PESOUNITARIO'=>'peso_unitario','PESOUNITARIOKG'=>'peso_unitario','RESPONSAVEL'=>'responsavel','RESPOSAVEL'=>'responsavel','NROMANEIO'=>'romaneio','NOROMANEIO'=>'romaneio','STATUSFABRICACAO'=>'status','STATUSDEFABRICACAO'=>'status','QUANTIDADE'=>'quantidade','QTD'=>'quantidade','QTDPECA'=>'quantidade','REVISAO'=>'revisao','PREP'=>'prep','MONT'=>'mont','SOLDA'=>'solda','ACAB'=>'acab','ACABAME'=>'acab','ACABAMENTO'=>'acab','PINT'=>'pint','PINTURA'=>'pint','EXD'=>'exd','EMBARQUE'=>'exd'];
+        $aliases=['DATA'=>'data','GRD'=>'data','AVULSAS'=>'avulsas','DESCRICAO'=>'descricao','DESCRICAODOMATERIAL'=>'descricao','DESCRICAOMATERIAL'=>'descricao','TAG'=>'tag','DESENHO'=>'desenho','NDESENHO'=>'desenho','NODESENHO'=>'desenho','NUMERODESENHO'=>'desenho','PESO'=>'peso_unitario','PESOUNIT'=>'peso_unitario','PESOUNITARIO'=>'peso_unitario','PESOUNITARIOKG'=>'peso_unitario','RESPONSAVEL'=>'responsavel','RESPOSAVEL'=>'responsavel','NROMANEIO'=>'romaneio','NOROMANEIO'=>'romaneio','STATUSFABRICACAO'=>'status','STATUSDEFABRICACAO'=>'status','QUANTIDADE'=>'quantidade','QTD'=>'quantidade','QTDPECA'=>'quantidade','REVISAO'=>'revisao','PREP'=>'prep','MONT'=>'mont','SOLDA'=>'solda','ACAB'=>'acab','ACABAME'=>'acab','ACABAMENTO'=>'acab','PINT'=>'pint','PINTURA'=>'pint','EXD'=>'exd','EMBARQUE'=>'exd'];
         $map=[];$rows=[];$errors=[];$warnings=[];$header=false;
         foreach(prodXlsxStream($zip,$sheetPath) as $row) {
             $line=(int)$row['r'];$cells=[];
             foreach($row->xpath('./*[local-name()="c"]') as $c){$col=preg_replace('/\d/','',(string)$c['r']);$v=$c->xpath('./*[local-name()="v"]');$value=$v?(string)$v[0]:'';$type=(string)$c['t'];if($type==='s')$value=$strings[(int)$value]??'';if($type==='inlineStr'){$value='';foreach($c->xpath('.//*[local-name()="t"]') as $t)$value.=(string)$t;}if($value!=='')$cells[$col]=trim($value);}
-            if(!$header){foreach($cells as $col=>$value){$norm=prodCabecalho($value);if(isset($aliases[$norm]))$map[$col]=$aliases[$norm];}if(in_array('descricao',$map,true)&&in_array('peso_unitario',$map,true)&&in_array('desenho',$map,true))$header=true;else $map=[];continue;}
+            if (!$header) {
+                $headings = array_map('prodCabecalho', $cells);
+                $cronograma = !array_diff(['DESCRICAO', 'DESENHO', 'PESOUNIT', 'PESOTOTAL'], $headings);
+                foreach ($headings as $col => $norm) {
+                    // No cronograma, GRD identifica a OS e não é uma data.
+                    if ($cronograma && $norm === 'GRD') continue;
+                    if (isset($aliases[$norm])) $map[$col] = $aliases[$norm];
+                }
+                $header = !array_diff(['descricao', 'peso_unitario', 'desenho'], $map);
+                if (!$header) $map = [];
+                continue;
+            }
             $item=[];foreach($map as $col=>$key)if(isset($cells[$col]))$item[$key]=$cells[$col];
+            if ($cronograma && prodCabecalho($item['peso_unitario'] ?? '') === 'TOTAL'
+                && empty($item['descricao']) && empty($item['tag']) && empty($item['desenho'])) {
+                break;
+            }
             if(empty($item['descricao'])&&empty($item['tag'])&&empty($item['desenho']))continue;
             try {
                 $item['data']=prodXlsxData($item['data']??'')??'';

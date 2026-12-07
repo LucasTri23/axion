@@ -10,7 +10,7 @@
     <div class="fg"><label>Lista de fabricação (.xlsx)</label><input type="file" name="planilha" accept=".xlsx" required><span class="prod-field-help">O arquivo será conferido antes de salvar qualquer peça.</span></div>
     <div class="prod-upload-action"><button type="submit" class="btn btn-primary">Conferir planilha <span aria-hidden="true">→</span></button></div>
   </form>
-  <details class="prod-format-help"><summary>Ver cabeçalhos e orientações do modelo</summary><p>DATA, AVULSAS, DESCRIÇÃO DO MATERIAL, TAG, Nº DESENHO, QUANTIDADE, PESO, RESPONSÁVEL, Nº ROMANEIO e STATUS FABRICAÇÃO.</p><p>PESO é unitário em kg. GRD é aceito como alternativa à DATA. Etapas opcionais: PREP, MONT, SOLDA, ACAB, PINT, EXD. Responsáveis cadastrados são vinculados automaticamente; nomes sem login são preservados para conferência.</p></details>
+  <details class="prod-format-help"><summary>Ver cabeçalhos e orientações do modelo</summary><p>DATA, AVULSAS, DESCRIÇÃO DO MATERIAL, TAG, Nº DESENHO, QUANTIDADE, PESO, RESPONSÁVEL, Nº ROMANEIO e STATUS FABRICAÇÃO.</p><p>O modelo Cronograma Geral pode usar DESCRIÇÃO, DESENHO, QTD e PESO UNIT. Nesse formato, GRD identifica a OS. Nos demais modelos, GRD pode substituir DATA.</p><p>PESO é unitário em kg. Etapas opcionais: PREP, MONT, SOLDA, ACAB, PINT, EXD. Responsáveis cadastrados são vinculados automaticamente; nomes sem login são preservados para conferência.</p></details>
 </details>
 <?php if($preview): $result=$preview['result'];$grams=0;foreach($result['rows'] as $row)$grams+=prodPesoGramas($row['peso_unitario'])*(int)$row['quantidade'];$warningCount=count($result['warnings']??[]); ?>
 <section class="card prod-preview-card">
