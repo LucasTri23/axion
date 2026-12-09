@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/_financeiro_email.php';
 
-/** Seleção de contas da sessão e baixa confirmada das saídas selecionadas. */
+/** Seleção de contas da sessão e baixa confirmada das contas selecionadas (a pagar e a receber). */
 function financeiroCentavos(string $decimal): int {
     [$whole, $fraction] = array_pad(explode('.', $decimal, 2), 2, '');
     return (int)$whole * 100 + (int)str_pad(substr($fraction, 0, 2), 2, '0');
@@ -34,8 +34,8 @@ function financeiroItemSelecionado(array $row): array {
     ];
 }
 
-function financeiroSaidasSelecionadas(array $selecao): array {
-    return array_values(array_filter($selecao['items'], static fn(array $item): bool => $item['tipo'] === 'SAIDA'));
+function financeiroLoteSelecionado(array $selecao): array {
+    return array_values(array_filter($selecao['items'], static fn(array $item): bool => in_array($item['tipo'], ['SAIDA', 'ENTRADA'], true)));
 }
 
 function financeiroConferenciaBaixa(array $items): string {
@@ -44,7 +44,7 @@ function financeiroConferenciaBaixa(array $items): string {
 }
 
 function financeiroQuitarSelecionadas(PDO $db, string $conferencia): int {
-    $items = financeiroSaidasSelecionadas(financeiroSelecionados($db));
+    $items = financeiroLoteSelecionado(financeiroSelecionados($db));
     if (!$items || !hash_equals(financeiroConferenciaBaixa($items), $conferencia)) {
         throw new InvalidArgumentException('A seleção mudou. Confira novamente as contas.');
     }
@@ -52,7 +52,7 @@ function financeiroQuitarSelecionadas(PDO $db, string $conferencia): int {
     $marks = implode(',', array_fill(0, count($ids), '?'));
     $db->beginTransaction();
     try {
-        $stmt = $db->prepare("SELECT * FROM centro_lancamentos WHERE id IN ($marks) AND tipo='SAIDA'
+        $stmt = $db->prepare("SELECT * FROM centro_lancamentos WHERE id IN ($marks) AND tipo IN ('SAIDA','ENTRADA')
             AND UPPER(TRIM(COALESCE(situacao,''))) <> 'OK' ORDER BY id FOR UPDATE");
         $stmt->execute($ids);
         $rows = $stmt->fetchAll();

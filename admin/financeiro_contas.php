@@ -84,8 +84,8 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
 <link rel="stylesheet" href="/css/financeiro.css">
 <?php if ($pagasLote): ?>
   <div class="alert alert-success fin-account-feedback" role="status">
-    <span><?= $pagasLote === 1 ? '1 conta marcada como paga.' : $pagasLote . ' contas marcadas como pagas.' ?></span>
-    <a class="btn btn-secondary btn-sm" href="/admin/financeiro_fluxo.php?visao=contas&amp;tipo=SAIDA&amp;status=quitado">Ver contas pagas</a>
+    <span><?= $pagasLote === 1 ? '1 conta baixada.' : $pagasLote . ' contas baixadas.' ?></span>
+    <a class="btn btn-secondary btn-sm" href="<?= e($contasUrl(['status' => 'quitado', 'limite' => null, 'pagas_lote' => null])) ?>">Ver contas quitadas</a>
   </div>
 <?php elseif ($baixada): ?>
   <div class="alert alert-success fin-account-feedback" role="status">
@@ -99,20 +99,19 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
   </div>
 <?php endif ?>
 <?php if (isset($_GET['revisar_lote'])): ?>
-  <?php $lote = financeiroSaidasSelecionadas($selection); ?>
+  <?php $lote = financeiroLoteSelecionado($selection); ?>
   <section class="card" id="baixar-lote" aria-labelledby="baixar-lote-titulo">
-    <h2 class="card-title" id="baixar-lote-titulo">Confirmar pagamento das selecionadas</h2>
+    <h2 class="card-title" id="baixar-lote-titulo">Confirmar baixa das selecionadas</h2>
     <?php if (isset($_GET['lote_desatualizado'])): ?>
       <p class="alert alert-error" role="alert">A seleção ou os dados das contas mudaram. Revise o lote antes de confirmar.</p>
     <?php endif ?>
     <?php if (!$lote): ?>
-      <p>Selecione pelo menos uma conta a pagar em aberto.</p>
+      <p>Selecione pelo menos uma conta em aberto.</p>
     <?php else: ?>
-      <p><?= count($lote) ?> conta(s) a pagar · <strong class="mono"><?= e(brl($selection['pagar'] / 100)) ?></strong></p>
-      <?php if (count($lote) < $selection['quantidade']): ?><p class="text-muted">As contas a receber continuarão selecionadas para consulta.</p><?php endif ?>
+      <p><?= count($lote) ?> conta(s)<?php if ($selection['pagar']): ?> · A pagar <strong class="mono"><?= e(brl($selection['pagar'] / 100)) ?></strong><?php endif ?><?php if ($selection['receber']): ?> · A receber <strong class="mono"><?= e(brl($selection['receber'] / 100)) ?></strong><?php endif ?></p>
       <div class="fin-table-scroll">
         <table>
-          <thead><tr><th>Conta</th><th>Fornecedor</th><th>Vencimento</th><th>Valor</th></tr></thead>
+          <thead><tr><th>Conta</th><th>Tipo</th><th>Cliente / fornecedor</th><th>Vencimento</th><th>Valor</th></tr></thead>
           <tbody>
             <?php foreach ($lote as $conta): ?>
               <tr>
@@ -120,6 +119,7 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
                   <?php $documento = array_filter([$conta['nfe'] ? 'NF ' . $conta['nfe'] : '', $conta['parcela'] ? 'Parcela ' . $conta['parcela'] : '']); ?>
                   <?php if ($documento): ?><div class="td-sub"><?= e(implode(' · ', $documento)) ?></div><?php endif ?>
                 </td>
+                <td><?= $conta['tipo'] === 'ENTRADA' ? 'A receber' : 'A pagar' ?></td>
                 <td><?= e($conta['cliente'] ?: '—') ?></td>
                 <td><?= e($conta['vencimento'] ? date('d/m/Y', strtotime($conta['vencimento'])) : 'Sem data') ?></td>
                 <td class="mono"><?= e(brl($conta['centavos'] / 100)) ?></td>
@@ -219,7 +219,7 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
   <div class="fin-selection-heading">
     <h2>Selecionadas <span data-selection-count><?= (int)$selection['quantidade'] ?></span></h2>
     <div class="fin-account-actions">
-      <a class="btn btn-primary btn-sm" href="<?= e($contasUrl(['revisar_lote' => 1])) ?>#baixar-lote">Marcar selecionadas como pagas</a>
+      <a class="btn btn-primary btn-sm" href="<?= e($contasUrl(['revisar_lote' => 1])) ?>#baixar-lote">Marcar selecionadas como pagas / recebidas</a>
       <button class="btn btn-ghost btn-sm" type="button" data-selection-clear>Limpar seleção</button>
     </div>
   </div>

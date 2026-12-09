@@ -29,7 +29,7 @@ INSERT INTO centro_lancamentos VALUES
 (3,'ENTRADA','Serviço','Cliente','002','1/1','2027-02-04',30,0,'');");
 $_SESSION = ['financeiro_selecao' => [1, 2, 3]];
 $falharAuditoria = 0;
-$conferencia = static fn(): string => financeiroConferenciaBaixa(financeiroSaidasSelecionadas(financeiroSelecionados($db)));
+$conferencia = static fn(): string => financeiroConferenciaBaixa(financeiroLoteSelecionado(financeiroSelecionados($db)));
 $pendentes = static fn(): int => (int)$db->query("SELECT COUNT(*) FROM centro_lancamentos WHERE situacao=''")->fetchColumn();
 
 $anterior = $conferencia();
@@ -51,7 +51,7 @@ try {
 }
 
 $falharAuditoria = 0;
-expect(financeiroQuitarSelecionadas($db, $conferencia()) === 2, 'Apenas as duas contas a pagar devem ser quitadas.');
-expect($pendentes() === 1 && $_SESSION['financeiro_selecao'] === [3], 'A conta a receber deve permanecer em aberto e selecionada.');
-expect((int)$db->query('SELECT COUNT(*) FROM auditoria')->fetchColumn() === 2, 'Cada baixa deve ser auditada.');
-echo "PASS: baixa em lote, confirmação atualizada, rollback e preservação das entradas.\n";
+expect(financeiroQuitarSelecionadas($db, $conferencia()) === 3, 'As contas a pagar e a receber devem ser quitadas.');
+expect($pendentes() === 0 && $_SESSION['financeiro_selecao'] === [], 'Nenhuma conta deve permanecer em aberto ou selecionada.');
+expect((int)$db->query('SELECT COUNT(*) FROM auditoria')->fetchColumn() === 3, 'Cada baixa deve ser auditada.');
+echo "PASS: baixa em lote de contas a pagar e a receber, confirmação atualizada e rollback.\n";
