@@ -68,7 +68,7 @@ $tables = [
 
 'propostas' => "CREATE TABLE IF NOT EXISTS propostas (
     id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    tipo            ENUM('grande','pequena') NOT NULL,
+    tipo            ENUM('grande','pequena','personalizada') NOT NULL,
     numero          VARCHAR(50)  DEFAULT '',
     revisao         VARCHAR(10)  DEFAULT '00',
     data_proposta   DATE         NULL,
