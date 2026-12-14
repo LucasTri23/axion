@@ -413,7 +413,7 @@ a.mini-item:hover strong{color:var(--orange-2)}
 .rs-filtros{display:grid;grid-template-columns:minmax(220px,2fr) minmax(150px,1fr) 120px 150px 150px auto;gap:12px;align-items:end;padding:16px 18px}
 .rs-filtros .fg{margin:0}
 .rs-filtro-acoes{display:flex;gap:8px}
-.rs-barra{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.rs-barra{position:relative;z-index:15;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .rs-barra .filter-pills{margin-bottom:14px}
 .rs-importar{position:relative}
 .rs-importar>summary{list-style:none}
