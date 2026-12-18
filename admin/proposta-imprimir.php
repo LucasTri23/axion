@@ -1,7 +1,7 @@
 <?php
 /**
  * Visualização para impressão/PDF da proposta — layout fiel aos dois
- * padrões AXION (Técnica/Grande e Comercial/Pequena).
+ * padrões AXION (Técnica/Grande antiga, Comercial/Pequena e Personalizada).
  * Uso: botão "Baixar PDF" chama window.print() — o navegador gera o PDF
  * (Salvar como PDF) preservando o layout exato via CSS de impressão.
  */
@@ -47,6 +47,91 @@ function paragraphs(string $text): string {
     }
     return $out;
 }
+/** Negrito e itálico (texto já escapado por proposalText). */
+function richInline(string $text): string {
+    $html = proposalText($text);
+    return preg_replace('/(?<![*\w])\*(?!\s)([^*\r\n]+?)(?<!\s)\*(?![*\w])/u', '<em>$1</em>', $html);
+}
+
+/** Divide uma linha de tabela "| a | b |" em células. */
+function tableCells(string $line): array {
+    $line = trim($line);
+    if (str_starts_with($line, '|')) $line = substr($line, 1);
+    if (str_ends_with($line, '|')) $line = substr($line, 0, -1);
+    return array_map('trim', explode('|', $line));
+}
+
+/**
+ * Texto livre da proposta personalizada: parágrafos, subtítulos (#),
+ * listas (- / 1.), linha (---) e tabelas no formato | a | b |.
+ * Tudo é escapado antes; nenhum HTML digitado é executado.
+ */
+function richText(string $text): string {
+    $lines = preg_split('/\r?\n/', $text);
+    $out = '';
+    $list = '';
+    $closeList = function () use (&$out, &$list) {
+        if ($list !== '') { $out .= "</$list>\n"; $list = ''; }
+    };
+    $n = count($lines);
+    for ($i = 0; $i < $n; $i++) {
+        $line = trim($lines[$i]);
+        if ($line === '') { $closeList(); continue; }
+
+        if ($line[0] === '|') {
+            $closeList();
+            $rows = [];
+            while ($i < $n && ($l = trim($lines[$i])) !== '' && $l[0] === '|') { $rows[] = tableCells($l); $i++; }
+            $i--;
+            $header = null; $align = [];
+            $isSep = fn(array $r) => $r && count(array_filter($r, fn($c) => !preg_match('/^:?-{2,}:?$/', $c))) === 0;
+            if (count($rows) >= 2 && $isSep($rows[1])) {
+                $header = $rows[0];
+                foreach ($rows[1] as $k => $c) {
+                    $align[$k] = str_ends_with($c, ':') ? (str_starts_with($c, ':') ? 'center' : 'right') : 'left';
+                }
+                $rows = array_slice($rows, 2);
+            }
+            $st = fn($k) => isset($align[$k]) && $align[$k] !== 'left' ? ' style="text-align:' . $align[$k] . '"' : '';
+            $out .= '<table class="data-tbl rich-tbl">';
+            if ($header) {
+                $out .= '<thead><tr>';
+                foreach ($header as $k => $c) $out .= '<th' . $st($k) . '>' . richInline($c) . '</th>';
+                $out .= '</tr></thead>';
+            }
+            $out .= '<tbody>';
+            foreach ($rows as $r) {
+                $out .= '<tr>';
+                foreach ($r as $k => $c) $out .= '<td' . $st($k) . '>' . richInline($c) . '</td>';
+                $out .= '</tr>';
+            }
+            $out .= "</tbody></table>\n";
+            continue;
+        }
+        if (preg_match('/^(#{1,6})\s+(.+)$/u', $line, $m)) {
+            $closeList();
+            $tag = strlen($m[1]) >= 4 ? 'h4' : 'h3';
+            $out .= "<$tag class=\"sub\">" . richInline(trim($m[2], " *")) . "</$tag>\n";
+            continue;
+        }
+        if (preg_match('/^(-{3,}|\*{3,}|_{3,})$/', $line)) { $closeList(); $out .= "<hr class=\"rich-hr\">\n"; continue; }
+        if (preg_match('/^[-*•]\s+(.+)$/u', $line, $m)) {
+            if ($list !== 'ul') { $closeList(); $out .= '<ul>'; $list = 'ul'; }
+            $out .= '<li>' . richInline($m[1]) . "</li>\n";
+            continue;
+        }
+        if (preg_match('/^(\d+)[.)]\s+(.+)$/u', $line, $m)) {
+            if ($list !== 'ol') { $closeList(); $out .= '<ol start="' . (int)$m[1] . '">'; $list = 'ol'; }
+            $out .= '<li>' . richInline($m[2]) . "</li>\n";
+            continue;
+        }
+        $closeList();
+        $out .= '<p>' . richInline($line) . "</p>\n";
+    }
+    $closeList();
+    return $out;
+}
+
 function materialLabel(string $m, string $obs): string {
     if ($m === 'cliente') return 'O material será fornecido pelo CONTRATANTE.';
     if ($m === 'outro')   return $obs !== '' ? proposalText($obs) : 'A definir entre as partes.';
@@ -54,6 +139,12 @@ function materialLabel(string $m, string $obs): string {
 }
 
 $tipo = $p['tipo'];
+$docKind = match ($tipo) {
+    'grande'        => 'Proposta Técnica',
+    'personalizada' => trim($g('titulo_documento')) !== '' ? mb_convert_case($g('titulo_documento'), MB_CASE_TITLE, 'UTF-8') : 'Proposta Comercial',
+    default         => 'Proposta Comercial',
+};
+$filled = fn($k) => trim((string)$g($k)) !== '';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -144,6 +235,12 @@ table.data-tbl tbody tr:nth-child(even) td{background:#f8f9fa}
 .footer-bar{border-top:2px solid var(--corp-orange);font-size:9.5px;color:var(--corp-muted)}
 .escopo-obs{margin:14px 0 6px;padding:10px 14px;background:var(--corp-soft);border-left:3px solid var(--corp-line);border-radius:3px;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .escopo-obs p:last-child{margin-bottom:0}
+ol{margin:6px 0 12px 22px}
+h4.sub{font-size:12.5px;font-weight:700;color:var(--corp-blue);margin:12px 0 6px}
+hr.rich-hr{border:0;border-top:1px solid var(--corp-line);margin:18px 0}
+table.rich-tbl{font-size:12px}
+table.rich-tbl th{font-size:10px}
+table.rich-tbl td{overflow-wrap:anywhere}
 @media print{
   body{background:#fff}
   .sheet{padding:0 0 8mm;overflow:visible;margin:0;box-shadow:none}
@@ -190,7 +287,7 @@ table.data-tbl tbody tr:nth-child(even) td{background:#f8f9fa}
   <header class="brand-header">
     <div class="brand-top">
       <img src="/img/logo.png" class="brand-logo" alt="Axion Industrial">
-      <div class="doc-kind">Documento comercial<strong><?= $tipo === 'grande' ? 'Proposta Técnica' : 'Proposta Comercial' ?></strong></div>
+      <div class="doc-kind">Documento comercial<strong><?= e($docKind) ?></strong></div>
     </div>
     <div class="brand-meta">
       <div><span>Cliente</span><b><?= e($p['cliente_nome']) ?></b></div>
@@ -305,10 +402,10 @@ table.data-tbl tbody tr:nth-child(even) td{background:#f8f9fa}
 
   <div class="footer-bar">AXION INDUSTRIAL LTDA &nbsp;·&nbsp; Contatos: (31) 97191-9658 &nbsp;|&nbsp; (31) 97159-4583</div>
 
-<?php else: /* ── PADRÃO PEQUENA ─────────────────────────────────── */ ?>
+<?php elseif ($tipo === 'personalizada'): /* ── PERSONALIZADA ─────────── */ ?>
 
-  <h1 class="title" style="font-size:22px">PROPOSTA COMERCIAL</h1>
-  <p class="subtitle"><?= e(strtoupper($p['objeto'] ?: '')) ?></p>
+  <h1 class="title" style="font-size:22px"><?= e(mb_strtoupper(trim($g('titulo_documento')) ?: 'PROPOSTA COMERCIAL', 'UTF-8')) ?></h1>
+  <?php if ($p['objeto']): ?><p class="subtitle"><?= e(mb_strtoupper($p['objeto'], 'UTF-8')) ?></p><?php endif ?>
 
   <table class="info-tbl">
     <tr><td class="k">Cliente</td><td><?= e($p['cliente_nome']) ?></td></tr>
@@ -319,28 +416,74 @@ table.data-tbl tbody tr:nth-child(even) td{background:#f8f9fa}
     <tr><td class="k">CNPJ</td><td>63.637.526/0001-05</td></tr>
   </table>
 
-  <h2 class="sec">1. Apresentação</h2>
-  <p>Prezados,</p>
-  <?= paragraphs($g('apresentacao')) ?>
+  <?php $n = 1; foreach ($g('secoes', []) as $sec): $t = trim($sec['titulo'] ?? ''); ?>
+    <?php if ($t !== ''): ?>
+      <h2 class="sec"><?= preg_match('/^\d/', $t) ? '' : ($n . '. ') ?><?= e($t) ?></h2>
+      <?php $n++; ?>
+    <?php endif ?>
+    <?php if (($sec['formato'] ?? '') === 'lista'): ?>
+      <ul><?= bullets($sec['conteudo'] ?? '') ?></ul>
+    <?php else: ?>
+      <?= richText($sec['conteudo'] ?? '') ?>
+    <?php endif ?>
+  <?php endforeach ?>
 
-  <h2 class="sec">2. Escopo de Fornecimento</h2>
-  <p>A presente proposta contempla a fabricação dos seguintes componentes:</p>
-  <table class="data-tbl">
-    <tr><th>Descrição</th><th>Desenho</th><th>Posição</th></tr>
-    <?php foreach ($g('itens', []) as $item): ?>
-      <tr><td><?= proposalText($item['descricao']) ?></td><td><?= e($item['desenho']) ?></td><td><?= e($item['posicao']) ?></td></tr>
-    <?php endforeach ?>
-  </table>
-  <p><b>O fornecimento contempla:</b></p>
-  <ul><?= bullets($g('fornecimento')) ?></ul>
-  <?php if (trim($g('obs_escopo'))): ?>
-    <div class="escopo-obs">
-      <p><b>Observações sobre o escopo:</b></p>
-      <?= paragraphs($g('obs_escopo')) ?>
-    </div>
+  <?php if ($g('assinatura_padrao', '1') !== '0'): ?>
+  <div class="sign" style="text-align:center;margin-top:34px">
+    <p>Atenciosamente,</p>
+    <b>AXION INDUSTRIAL LTDA</b>
+    <span>CNPJ: 63.637.526/0001-05</span>
+  </div>
   <?php endif ?>
 
-  <h2 class="sec">3. Valor</h2>
+  <div class="footer-bar">AXION INDUSTRIAL LTDA &nbsp;·&nbsp; Contatos: (31) 97191-9658 &nbsp;|&nbsp; (31) 97159-4583</div>
+
+<?php else: /* ── PADRÃO COMERCIAL (pequena) ── seções vazias não aparecem ── */ ?>
+
+  <h1 class="title" style="font-size:22px">PROPOSTA COMERCIAL</h1>
+  <p class="subtitle"><?= e(mb_strtoupper($p['objeto'] ?: '', 'UTF-8')) ?></p>
+
+  <table class="info-tbl">
+    <tr><td class="k">Cliente</td><td><?= e($p['cliente_nome']) ?></td></tr>
+    <?php if ($p['cliente_contato']): ?><tr><td class="k">A/C</td><td><?= e($p['cliente_contato']) ?></td></tr><?php endif ?>
+    <?php if ($p['cliente_cnpj']): ?><tr><td class="k">CNPJ do Cliente</td><td><?= e($p['cliente_cnpj']) ?></td></tr><?php endif ?>
+    <tr><td class="k">Data</td><td><?= e($dataFmt ?: '—') ?></td></tr>
+    <tr><td class="k">Proponente</td><td>AXION INDUSTRIAL LTDA</td></tr>
+    <tr><td class="k">CNPJ</td><td>63.637.526/0001-05</td></tr>
+  </table>
+
+  <?php $n = 1; ?>
+  <?php if ($filled('apresentacao')): ?>
+    <h2 class="sec"><?= $n++ ?>. Apresentação</h2>
+    <p>Prezados,</p>
+    <?= paragraphs($g('apresentacao')) ?>
+  <?php endif ?>
+
+  <?php $itens = $g('itens', []); ?>
+  <?php if ($itens || $filled('fornecimento') || $filled('obs_escopo')): ?>
+    <h2 class="sec"><?= $n++ ?>. Escopo de Fornecimento</h2>
+    <?php if ($itens): ?>
+      <p>A presente proposta contempla a fabricação dos seguintes componentes:</p>
+      <table class="data-tbl">
+        <tr><th>Descrição</th><th>Desenho</th><th>Posição</th></tr>
+        <?php foreach ($itens as $item): ?>
+          <tr><td><?= proposalText($item['descricao']) ?></td><td><?= e($item['desenho']) ?></td><td><?= e($item['posicao']) ?></td></tr>
+        <?php endforeach ?>
+      </table>
+    <?php endif ?>
+    <?php if ($filled('fornecimento')): ?>
+      <p><b>O fornecimento contempla:</b></p>
+      <ul><?= bullets($g('fornecimento')) ?></ul>
+    <?php endif ?>
+    <?php if ($filled('obs_escopo')): ?>
+      <div class="escopo-obs">
+        <p><b>Observações sobre o escopo:</b></p>
+        <?= paragraphs($g('obs_escopo')) ?>
+      </div>
+    <?php endif ?>
+  <?php endif ?>
+
+  <h2 class="sec"><?= $n ?>. Valor</h2>
   <?php
     $valores = $g('valores', []);
     if (!$valores && $g('valor_total')) {
@@ -361,10 +504,12 @@ table.data-tbl tbody tr:nth-child(even) td{background:#f8f9fa}
       </tbody>
     </table>
   <?php endif ?>
-  <div class="money-total"><span>Valor total da proposta</span><strong>R$ <?= proposalText($g('valor_total') ?: '—') ?></strong></div>
-  <p><b>Observação fiscal:</b> <?= nl2br(proposalText($g('obs_fiscal'))) ?></p>
+  <?php if ($filled('valor_total')): ?>
+    <div class="money-total"><span>Valor total da proposta</span><strong>R$ <?= proposalText($g('valor_total')) ?></strong></div>
+  <?php endif ?>
+  <?php if ($filled('obs_fiscal')): ?><p><b>Observação fiscal:</b> <?= nl2br(proposalText($g('obs_fiscal'))) ?></p><?php endif ?>
 
-  <h3 class="sub">3.1. Dados Fiscais para Emissão de Nota</h3>
+  <h3 class="sub"><?= $n++ ?>.1. Dados Fiscais para Emissão de Nota</h3>
   <table class="data-tbl">
     <tr><th>Regime Tributário</th><td><?= e($g('regime_tributario', 'Lucro Presumido')) ?></td></tr>
     <tr><th>ICMS</th><td><?= e($g('icms', '18%')) ?></td></tr>
@@ -374,25 +519,31 @@ table.data-tbl tbody tr:nth-child(even) td{background:#f8f9fa}
     <tr><th>Retenção de INSS na nota de serviço de obra</th><td><?= e($g('inss')) ?></td></tr>
   </table>
 
-  <h2 class="sec">4. Condições Comerciais</h2>
+  <h2 class="sec"><?= $n++ ?>. Condições Comerciais</h2>
   <table class="data-tbl">
-    <tr><th style="width:220px">Condição de pagamento</th><td><?= nl2br(proposalText($g('condicao_pagamento'))) ?></td></tr>
-    <tr><th>Prazo de entrega</th><td><?= nl2br(proposalText($g('prazo_entrega'))) ?></td></tr>
-    <tr><th>Frete</th><td><?= proposalText($g('frete')) ?></td></tr>
-    <tr><th>Validade da proposta</th><td><?= proposalText($g('validade')) ?></td></tr>
-    <tr><th>Fornecimento de material</th><td><?= materialLabel($g('material','axion'), $g('material_obs')) ?></td></tr>
+    <?php if ($filled('condicao_pagamento')): ?><tr><th style="width:220px">Condição de pagamento</th><td><?= nl2br(proposalText($g('condicao_pagamento'))) ?></td></tr><?php endif ?>
+    <?php if ($filled('prazo_entrega')): ?><tr><th style="width:220px">Prazo de entrega</th><td><?= nl2br(proposalText($g('prazo_entrega'))) ?></td></tr><?php endif ?>
+    <?php if ($filled('frete')): ?><tr><th style="width:220px">Frete</th><td><?= proposalText($g('frete')) ?></td></tr><?php endif ?>
+    <?php if ($filled('validade')): ?><tr><th style="width:220px">Validade da proposta</th><td><?= proposalText($g('validade')) ?></td></tr><?php endif ?>
+    <tr><th style="width:220px">Fornecimento de material</th><td><?= materialLabel($g('material','axion'), $g('material_obs')) ?></td></tr>
   </table>
 
-  <h2 class="sec">5. Responsabilidades da AXION</h2>
-  <ul><?= bullets($g('resp_contratada')) ?></ul>
+  <?php if ($filled('resp_contratada')): ?>
+    <h2 class="sec"><?= $n++ ?>. Responsabilidades da AXION</h2>
+    <ul><?= bullets($g('resp_contratada')) ?></ul>
+  <?php endif ?>
 
-  <h2 class="sec">6. Responsabilidades da Contratante – <?= e($p['cliente_nome']) ?></h2>
-  <ul><?= bullets($g('resp_contratante')) ?></ul>
+  <?php if ($filled('resp_contratante')): ?>
+    <h2 class="sec"><?= $n++ ?>. Responsabilidades da Contratante – <?= e($p['cliente_nome']) ?></h2>
+    <ul><?= bullets($g('resp_contratante')) ?></ul>
+  <?php endif ?>
 
-  <h2 class="sec">7. Exclusões</h2>
-  <ul><?= bullets($g('exclusoes')) ?></ul>
+  <?php if ($filled('exclusoes')): ?>
+    <h2 class="sec"><?= $n++ ?>. Exclusões</h2>
+    <ul><?= bullets($g('exclusoes')) ?></ul>
+  <?php endif ?>
 
-  <?php if (trim($g('observacoes'))): ?>
+  <?php if ($filled('observacoes')): ?>
     <h2 class="sec">Observações</h2>
     <?= paragraphs($g('observacoes')) ?>
   <?php endif ?>

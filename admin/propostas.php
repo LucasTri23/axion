@@ -1,6 +1,7 @@
 <?php
 /**
- * Gerador de Propostas Comerciais — dois padrões (grande/pequena)
+ * Gerador de Propostas — Padrão Comercial (pequena) e Personalizada
+ * (o padrão Técnica/grande não é mais criado, só editado/impresso)
  * OWASP A01/A03/A04: auth + prepared statements + CSRF + validação
  */
 require_once __DIR__ . '/_auth.php';
@@ -50,31 +51,52 @@ function defaultsGrande(): array {
 }
 
 function defaultsPequena(): array {
+    // Começa em branco: apenas dados fiscais e frete vêm preenchidos.
     return [
-        'apresentacao' => "Em atendimento à solicitação de orçamento, a AXION INDUSTRIAL LTDA apresenta sua proposta comercial para fabricação dos componentes abaixo, conforme desenhos/especificações fornecidas pelo cliente.\nA fabricação será realizada em estrita conformidade com os desenhos técnicos fornecidos pela contratante, utilizando procedimentos compatíveis com as especificações de fabricação e controle dimensional.",
+        'apresentacao' => '',
         'itens' => [
-            ['descricao' => '', 'desenho' => '', 'posicao' => '01'],
+            ['descricao' => '', 'desenho' => '', 'posicao' => ''],
         ],
         'valores' => [
             ['descricao' => '', 'quantidade' => '', 'valor' => '', 'observacao' => ''],
         ],
-        'fornecimento' => "Fabricação dos componentes metálicos conforme desenhos fornecidos\nFornecimento de mão de obra especializada\nFabricação e montagem em oficina\nControle dimensional durante o processo de fabricação\nInspeção visual dos componentes antes da liberação para entrega\nDisponibilização do material para retirada na modalidade FOB",
+        'fornecimento' => '',
         'valor_total' => '',
         'obs_fiscal'  => 'Os impostos incidentes deverão ser destacados conforme emissão da nota fiscal e enquadramento fiscal aplicável.',
         'regime_tributario' => 'Lucro Presumido',
         'icms' => '18%',
         'pis' => '0,65%', 'cofins' => '3%', 'iss' => '3%', 'inss' => '11%',
-        'condicao_pagamento' => '30 dias após a entrega.',
-        'prazo_entrega' => '60 dias contados a partir da emissão da ordem de compra e disponibilização de informações técnicas.',
+        'condicao_pagamento' => '',
+        'prazo_entrega' => '',
         'frete' => 'FOB – retirada nas instalações da AXION INDUSTRIAL',
-        'validade' => '10 dias corridos, salvo negociação entre as partes.',
+        'validade' => '',
         'material' => 'axion',
         'material_obs' => '',
-        'resp_contratada' => "Fabricação conforme desenhos fornecidos pelo cliente\nFornecimento de mão de obra especializada\nDisponibilização dos equipamentos e ferramentas necessários à fabricação\nControle dimensional durante o processo produtivo\nInspeção visual final dos componentes\nDisponibilização do material para retirada em suas instalações",
-        'resp_contratante' => "Fornecer os desenhos executivos e especificações técnicas definitivas\nEsclarecer eventuais dúvidas técnicas durante a fabricação\nProvidenciar a retirada dos materiais nas instalações da AXION (FOB)\nEfetuar os pagamentos conforme as condições comerciais estabelecidas",
-        'exclusoes' => "Ensaios por Partículas Magnéticas (PM)\nEnsaios por Ultrassom (UT)\nDemais ensaios não especificados no escopo\nMontagem em campo\nFrete e transporte dos componentes\nPintura ou tratamentos superficiais, quando não especificados nos desenhos\nInstalação, comissionamento ou assistência técnica em campo\nQualquer fornecimento ou serviço não descrito expressamente nesta proposta",
+        'resp_contratada' => '',
+        'resp_contratante' => '',
+        'exclusoes' => '',
         'observacoes' => '',
     ];
+}
+
+function defaultsPersonalizada(): array {
+    return [
+        'titulo_documento' => 'PROPOSTA COMERCIAL',
+        'assinatura_padrao' => '1',
+        'secoes' => [
+            ['titulo' => '', 'formato' => 'texto', 'conteudo' => ''],
+        ],
+    ];
+}
+
+/** Garante que a coluna `tipo` aceite 'personalizada' (bancos criados antes). */
+function ensureTipoPersonalizada(PDO $db): void {
+    try {
+        $col = $db->query("SHOW COLUMNS FROM propostas LIKE 'tipo'")->fetch();
+        if ($col && stripos((string)$col['Type'], 'personalizada') === false) {
+            $db->exec("ALTER TABLE propostas MODIFY tipo ENUM('grande','pequena','personalizada') NOT NULL");
+        }
+    } catch (PDOException $e) { /* banco sem SHOW COLUMNS (ex.: testes) */ }
 }
 
 function loadProposta(int $id): ?array {
@@ -99,7 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'save') {
         $id   = (int)($_POST['id'] ?? 0);
-        $tipo = ($_POST['tipo'] ?? '') === 'pequena' ? 'pequena' : 'grande';
+        $tipo = in_array($_POST['tipo'] ?? '', ['grande', 'pequena', 'personalizada'], true) ? $_POST['tipo'] : 'pequena';
 
         $numero   = substr(trim($_POST['numero'] ?? ''), 0, 50);
         $revisao  = substr(trim($_POST['revisao'] ?? '00'), 0, 10);
@@ -128,7 +150,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'obs_escopo'         => trim($_POST['obs_escopo'] ?? ''),
         ];
 
-        if ($tipo === 'grande') {
+        if ($tipo === 'personalizada') {
+            $secTitulos  = $_POST['secao_titulo']   ?? [];
+            $secFormatos = $_POST['secao_formato']  ?? [];
+            $secConteuds = $_POST['secao_conteudo'] ?? [];
+            $secoes = [];
+            foreach ($secTitulos as $i => $t) {
+                $t = trim(strip_tags((string)$t));
+                $c = trim((string)($secConteuds[$i] ?? ''));
+                if ($t === '' && $c === '') continue;
+                $f = $secFormatos[$i] ?? 'texto';
+                $secoes[] = [
+                    'titulo'   => substr($t, 0, 255),
+                    'formato'  => in_array($f, ['texto', 'lista'], true) ? $f : 'texto',
+                    'conteudo' => $c,
+                ];
+            }
+            $dados = [
+                'titulo_documento' => substr(trim(strip_tags($_POST['titulo_documento'] ?? '')), 0, 120),
+                'secoes'           => $secoes,
+                'assinatura_padrao' => !empty($_POST['assinatura_padrao']) ? '1' : '0',
+            ];
+            ensureTipoPersonalizada($db);
+        } elseif ($tipo === 'grande') {
             $titulos = $_POST['escopo_titulo'] ?? [];
             $valores = $_POST['escopo_valor']  ?? [];
             $corpos  = $_POST['escopo_corpo']  ?? [];
@@ -236,15 +280,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ── Determinar modo de exibição ────────────────────────────────────
 $modo = 'lista';
 $proposta = null;
-$tipo = 'grande';
+$tipo = 'pequena';
 
 if (isset($_GET['id'])) {
     $proposta = loadProposta((int)$_GET['id']);
     if ($proposta) { $modo = 'form'; $tipo = $proposta['tipo']; }
 } elseif (isset($_GET['novo'])) {
-    $tipo = $_GET['novo'] === 'pequena' ? 'pequena' : 'grande';
+    // A Proposta Técnica (grande) não é mais criada; as antigas seguem editáveis.
+    $tipo = $_GET['novo'] === 'personalizada' ? 'personalizada' : 'pequena';
     $modo = 'form';
 }
+$TIPO_LABEL = ['grande' => 'Técnica (antiga)', 'pequena' => 'Padrão Comercial', 'personalizada' => 'Personalizada'];
+$TIPO_BADGE = ['grande' => 'b-andamento', 'pequena' => 'b-novo', 'personalizada' => 'b-andamento'];
 
 layout_start('Propostas Comerciais', 'propostas');
 ?>
@@ -258,6 +305,12 @@ layout_start('Propostas Comerciais', 'propostas');
 .text-format-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:3px 0}
 .text-format-tools .format-help{font-size:12px;color:var(--gray);line-height:1.4}
 .text-format-tools button{font-weight:700}
+.fg textarea.autogrow{overflow-y:auto}
+.fg.ta-full{position:fixed;inset:16px;z-index:1000;margin:0;background:var(--surface);border:1px solid var(--line-2);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;box-shadow:0 20px 70px rgba(0,0,0,.55)}
+.fg.ta-full textarea{flex:1;height:auto!important;max-height:none!important;font-size:15px;line-height:1.65;resize:none}
+body.ta-full-open{overflow:hidden}
+.md-help{font-size:12.5px;color:var(--gray);line-height:1.7;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:10px 14px;margin-bottom:14px}
+.md-help code{background:var(--surface-3);padding:1px 6px;border-radius:5px;font-size:12px}
 @media (max-width: 760px) {
   .valor-row { grid-template-columns: 1fr !important; align-items: stretch !important; }
   .valor-row .remove-row { margin-bottom: 14px !important; justify-self: start; }
@@ -277,7 +330,7 @@ layout_start('Propostas Comerciais', 'propostas');
 <?php if ($modo === 'lista'):
     $busca = trim(is_string($_GET['q'] ?? null) ? $_GET['q'] : '');
     $padraoFiltro = is_string($_GET['padrao'] ?? null) ? $_GET['padrao'] : '';
-    if (!in_array($padraoFiltro, ['grande', 'pequena'], true)) $padraoFiltro = '';
+    if (!in_array($padraoFiltro, ['grande', 'pequena', 'personalizada'], true)) $padraoFiltro = '';
     $sql = 'SELECT id, tipo, numero, cliente_nome, objeto, data_proposta, updated_at FROM propostas';
     $where = [];
     $params = [];
@@ -302,13 +355,13 @@ layout_start('Propostas Comerciais', 'propostas');
 ?>
 
 <div class="alert alert-info">
-  📄 Gere propostas comerciais nos dois padrões da AXION (Técnica/Grande ou Comercial/Pequena).
-  Preencha os dados do cliente e o escopo, depois abra a proposta para <strong>imprimir/baixar em PDF</strong>.
+  📄 Gere propostas no <strong>Padrão Comercial</strong> ou monte uma <strong>Personalizada</strong>, com títulos e textos livres.
+  Preencha os dados do cliente e o conteúdo, depois abra a proposta para <strong>imprimir/baixar em PDF</strong>.
 </div>
 
 <div style="display:flex;gap:10px;margin-bottom:22px">
-  <a href="/admin/propostas.php?novo=grande" class="btn btn-primary">📄 Nova Proposta — Padrão Técnica (Grande)</a>
-  <a href="/admin/propostas.php?novo=pequena" class="btn btn-secondary">📄 Nova Proposta — Padrão Comercial (Pequena)</a>
+  <a href="/admin/propostas.php?novo=pequena" class="btn btn-primary">📄 Nova Proposta — Padrão Comercial</a>
+  <a href="/admin/propostas.php?novo=personalizada" class="btn btn-secondary">✏️ Nova Proposta — Personalizada</a>
 </div>
 
 <div class="card">
@@ -322,8 +375,9 @@ layout_start('Propostas Comerciais', 'propostas');
       <label for="proposta-padrao">Padrão da proposta</label>
       <select id="proposta-padrao" name="padrao">
         <option value="">Todos</option>
-        <option value="grande" <?= $padraoFiltro === 'grande' ? 'selected' : '' ?>>Técnica (Grande)</option>
-        <option value="pequena" <?= $padraoFiltro === 'pequena' ? 'selected' : '' ?>>Comercial (Pequena)</option>
+        <option value="pequena" <?= $padraoFiltro === 'pequena' ? 'selected' : '' ?>>Padrão Comercial</option>
+        <option value="personalizada" <?= $padraoFiltro === 'personalizada' ? 'selected' : '' ?>>Personalizada</option>
+        <option value="grande" <?= $padraoFiltro === 'grande' ? 'selected' : '' ?>>Técnica (antigas)</option>
       </select>
     </div>
     <div class="propostas-filtros-acoes">
@@ -346,7 +400,7 @@ layout_start('Propostas Comerciais', 'propostas');
         <tr>
           <td class="td-name"><?= e($p['cliente_nome']) ?></td>
           <td style="font-size:13px"><?= e($p['objeto'] ?: '—') ?></td>
-          <td><span class="badge <?= $p['tipo'] === 'grande' ? 'b-andamento' : 'b-novo' ?>"><?= $p['tipo'] === 'grande' ? 'Técnica' : 'Comercial' ?></span></td>
+          <td><span class="badge <?= $TIPO_BADGE[$p['tipo']] ?? 'b-novo' ?>"><?= e($TIPO_LABEL[$p['tipo']] ?? $p['tipo']) ?></span></td>
           <td style="font-size:13px"><?= e($p['numero'] ?: '—') ?></td>
           <td style="font-size:12px;color:var(--gray)"><?= $p['data_proposta'] ? e(date('d/m/Y', strtotime($p['data_proposta']))) : '—' ?></td>
           <td style="font-size:12px;color:var(--gray)"><?= e(date('d/m/Y H:i', strtotime($p['updated_at']))) ?></td>
@@ -373,7 +427,11 @@ layout_start('Propostas Comerciais', 'propostas');
 
 <?php else:
     // ── Formulário (criação/edição) ─────────────────────────────────
-    $defaults = $tipo === 'grande' ? defaultsGrande() : defaultsPequena();
+    $defaults = match ($tipo) {
+        'grande'        => defaultsGrande(),
+        'personalizada' => defaultsPersonalizada(),
+        default         => defaultsPequena(),
+    };
     $d = $proposta ? array_merge($defaults, $proposta['dados']) : $defaults;
     if ($tipo === 'pequena' && $proposta && empty($proposta['dados']['valores']) && !empty($d['valor_total'])) {
         $d['valores'] = [['descricao' => 'Valor total da proposta', 'valor' => $d['valor_total']]];
@@ -391,7 +449,7 @@ layout_start('Propostas Comerciais', 'propostas');
 
 <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px">
   <a href="/admin/propostas.php" class="btn btn-ghost btn-sm">← Voltar</a>
-  <span class="badge <?= $tipo === 'grande' ? 'b-andamento' : 'b-novo' ?>"><?= $tipo === 'grande' ? 'Padrão Técnica (Grande)' : 'Padrão Comercial (Pequena)' ?></span>
+  <span class="badge <?= $TIPO_BADGE[$tipo] ?? 'b-novo' ?>"><?= e($TIPO_LABEL[$tipo] ?? $tipo) ?></span>
   <?php if ($id): ?>
     <a href="/admin/proposta-imprimir.php?id=<?= (int)$id ?>" target="_blank" class="btn btn-primary btn-sm" style="margin-left:auto">🖨️ Abrir / Baixar PDF</a>
   <?php endif ?>
@@ -433,6 +491,67 @@ layout_start('Propostas Comerciais', 'propostas');
       <input type="date" name="data_proposta" value="<?= e($dataProposta) ?>">
     </div>
   </div>
+
+  <?php if ($tipo === 'personalizada'): ?>
+
+  <div class="card">
+    <div class="card-title">🏷️ Título do Documento</div>
+    <div class="fg"><label>Título exibido no topo da proposta</label>
+      <input type="text" name="titulo_documento" id="titulo_documento" maxlength="120" value="<?= $v('titulo_documento') ?>" placeholder="Ex: PROPOSTA COMERCIAL">
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer">
+      <input type="checkbox" name="assinatura_padrao" value="1" <?= ($d['assinatura_padrao'] ?? '1') !== '0' ? 'checked' : '' ?>>
+      Incluir assinatura padrão da AXION no final (desmarque se o seu texto já tiver a assinatura)
+    </label>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📥 Colar Documento Inteiro (opcional)</div>
+    <p style="font-size:13px;color:var(--gray);margin-bottom:10px">Cole aqui um documento pronto (ex.: gerado no ChatGPT/Claude). Cada título iniciado com <code>##</code> vira uma seção; o título com <code>#</code> vira o título do documento. As seções atuais serão substituídas.</p>
+    <div class="fg"><label>Documento</label>
+      <textarea id="import-doc" style="min-height:140px" placeholder="# PROPOSTA TÉCNICA E COMERCIAL&#10;&#10;## 1. Apresentação&#10;Texto...&#10;&#10;## 2. Escopo&#10;| Item | Descrição |&#10;|---|---|&#10;| 1 | ... |"></textarea>
+    </div>
+    <button type="button" id="import-doc-btn" class="btn btn-secondary btn-sm">✂️ Dividir em seções</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🧩 Seções da Proposta</div>
+    <p style="font-size:13px;color:var(--gray);margin-bottom:10px">Crie quantas seções quiser, com o título e o texto que precisar. Use as setas para mudar a ordem. As seções são numeradas sozinhas no PDF (se o título já começar com número, ele é mantido).</p>
+    <div class="md-help">
+      <b>Formatação no modo Texto:</b>
+      <code>### Subtítulo</code> &nbsp; <code>- item</code> lista &nbsp; <code>1. item</code> lista numerada &nbsp; <code>**negrito**</code> &nbsp; <code>*itálico*</code> &nbsp; <code>---</code> linha divisória<br>
+      <b>Tabela:</b> uma linha por linha da tabela, colunas separadas por <code>|</code>. A 1ª linha é o cabeçalho e a 2ª é <code>|---|---|</code> (use <code>---:</code> para alinhar à direita, como valores).<br>
+      Campos grandes: use <b>⛶ Tela cheia</b> para ler e editar com folga.
+    </div>
+    <div id="secoes-rows">
+      <?php foreach (($d['secoes'] ?: defaultsPersonalizada()['secoes']) as $sec): ?>
+      <div class="secao-row" style="border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:14px;margin-bottom:12px">
+        <div class="frow" style="grid-template-columns:minmax(0,3fr) minmax(140px,1fr);align-items:end">
+          <div class="fg"><label>Título da seção</label>
+            <input type="text" name="secao_titulo[]" maxlength="255" value="<?= e($sec['titulo'] ?? '') ?>" placeholder="Ex: Escopo do Fornecimento">
+          </div>
+          <div class="fg"><label>Formato</label>
+            <select name="secao_formato[]">
+              <option value="texto" <?= ($sec['formato'] ?? '') !== 'lista' ? 'selected' : '' ?>>Texto (com tabelas e listas)</option>
+              <option value="lista" <?= ($sec['formato'] ?? '') === 'lista' ? 'selected' : '' ?>>Lista (uma linha por item)</option>
+            </select>
+          </div>
+        </div>
+        <div class="fg"><label>Conteúdo</label>
+          <textarea name="secao_conteudo[]" style="min-height:110px"><?= e($sec['conteudo'] ?? '') ?></textarea>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn btn-ghost btn-sm move-up" title="Mover para cima">↑</button>
+          <button type="button" class="btn btn-ghost btn-sm move-down" title="Mover para baixo">↓</button>
+          <button type="button" class="btn btn-danger btn-sm remove-row">🗑 Remover seção</button>
+        </div>
+      </div>
+      <?php endforeach ?>
+    </div>
+    <button type="button" id="add-secao" class="btn btn-ghost btn-sm">➕ Adicionar seção</button>
+  </div>
+
+  <?php endif ?>
 
   <?php if ($tipo === 'grande'): ?>
 
@@ -603,6 +722,7 @@ layout_start('Propostas Comerciais', 'propostas');
 
   <?php endif ?>
 
+  <?php if ($tipo !== 'personalizada'): ?>
   <div class="card">
     <div class="card-title">💳 Condição de Pagamento e Material</div>
     <div class="fg"><label>Condição de pagamento (uma linha por item)</label>
@@ -664,6 +784,7 @@ layout_start('Propostas Comerciais', 'propostas');
       <textarea name="observacoes" placeholder="Observações internas ou complementares para esta proposta"><?= $v('observacoes') ?></textarea>
     </div>
   </div>
+  <?php endif ?>
 
   <div style="display:flex;gap:10px;margin-bottom:40px">
     <button type="submit" class="btn btn-primary">💾 Salvar Proposta</button>
@@ -680,11 +801,28 @@ layout_start('Propostas Comerciais', 'propostas');
   </div>
 </template>
 
+<template id="tpl-secao">
+  <div class="secao-row" style="border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:14px;margin-bottom:12px">
+    <div class="frow" style="grid-template-columns:minmax(0,3fr) minmax(140px,1fr);align-items:end">
+      <div class="fg"><label>Título da seção</label><input type="text" name="secao_titulo[]" maxlength="255" placeholder="Ex: Condições Comerciais"></div>
+      <div class="fg"><label>Formato</label>
+        <select name="secao_formato[]"><option value="texto">Texto (com tabelas e listas)</option><option value="lista">Lista (uma linha por item)</option></select>
+      </div>
+    </div>
+    <div class="fg"><label>Conteúdo</label><textarea name="secao_conteudo[]" style="min-height:110px"></textarea></div>
+    <div style="display:flex;gap:6px">
+      <button type="button" class="btn btn-ghost btn-sm move-up" title="Mover para cima">↑</button>
+      <button type="button" class="btn btn-ghost btn-sm move-down" title="Mover para baixo">↓</button>
+      <button type="button" class="btn btn-danger btn-sm remove-row">🗑 Remover seção</button>
+    </div>
+  </div>
+</template>
+
 <template id="tpl-item">
   <div class="item-row frow" style="align-items:end;grid-template-columns:2fr 2fr 1fr auto">
     <div class="fg"><label>Descrição</label><input type="text" name="item_desc[]" placeholder="Ex: Detalhe do Cone de Descarga"></div>
     <div class="fg"><label>Desenho / Referência</label><input type="text" name="item_desenho[]"></div>
-    <div class="fg" style="max-width:110px"><label>Posição</label><input type="text" name="item_pos[]" value="01"></div>
+    <div class="fg" style="max-width:110px"><label>Posição</label><input type="text" name="item_pos[]"></div>
     <button type="button" class="btn btn-danger btn-sm remove-row" style="margin-bottom:14px">🗑</button>
   </div>
 </template>
@@ -699,7 +837,7 @@ layout_start('Propostas Comerciais', 'propostas');
   </div>
 </template>
 
-<script src="/js/admin-propostas.js" defer></script>
+<script src="/js/admin-propostas.js?v=20261208" defer></script>
 
 <?php endif ?>
 

@@ -37,6 +37,7 @@ function icon(string $name, string $class = 'ico'): string {
         'chevron'  => '<path d="m9 18 6-6-6-6"/>',
         'back'     => '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
         'sheet'    => '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+        'package'  => '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/><path d="m7.5 5.5 9 5"/>',
     ];
     return '<svg class="' . $class . '" viewBox="0 0 24 24" aria-hidden="true">' . ($paths[$name] ?? '') . '</svg>';
 }
@@ -56,7 +57,10 @@ $NAV = [
         ['quotes',    'Pedidos de orçamento', 'quotes.php', 'inbox'],
         ['propostas', 'Propostas',            'propostas.php', 'file'],
     ],
-    'Produção'      => [['producao', 'Produção / PCP', 'producao.php', 'factory']],
+    'Produção'      => [
+        ['producao',        'Produção / PCP',          'producao.php', 'factory'],
+        ['rastreabilidade', 'Rastreabilidade material', 'rastreabilidade.php', 'package'],
+    ],
     'Site e acesso' => [
         ['content',  'Textos do site',  'content.php', 'type'],
         ['images',   'Imagens do site', 'images.php', 'image'],
@@ -140,7 +144,7 @@ function layout_start(string $title, string $activePage): void {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/admin.css?v=20261207c">
+<link rel="stylesheet" href="/css/admin.css?v=20261214b">
 <link rel="stylesheet" href="/css/notificacoes.css?v=20261019">
 <?php if ($financeiroStyles): ?>
 <link rel="stylesheet" href="/css/financeiro-workspace.css?v=20261207d">
@@ -156,15 +160,27 @@ function layout_start(string $title, string $activePage): void {
     <nav class="sb-nav">
       <?php foreach ($NAV as $group => $items):
         $items = array_filter($items, fn($item) => paginaPermitida($perfil, strtok($item[2], '?')));
-        if (!$items) continue; ?>
-        <div class="sb-group">
-          <?php if ($group !== ''): ?><span class="sb-label"><?= e($group) ?></span><?php endif ?>
+        if (!$items) continue;
+        $temAtivo = in_array($active, array_column($items, 0), true);
+        $groupBadge = 0;
+        foreach ($items as [$navKey]) $groupBadge += (int)($badges[$navKey][0] ?? 0);
+        $groupId = 'sbg-' . substr(md5($group), 0, 8); ?>
+        <div class="sb-group<?= $group === '' || $temAtivo ? ' is-open' : '' ?><?= $temAtivo ? ' has-active' : '' ?>"<?= $group !== '' ? ' data-sb-group="' . e($groupId) . '"' : '' ?>>
+          <?php if ($group !== ''): ?>
+            <button type="button" class="sb-label sb-toggle" aria-expanded="<?= $temAtivo ? 'true' : 'false' ?>" aria-controls="<?= e($groupId) ?>">
+              <span><?= e($group) ?></span>
+              <?php if ($groupBadge): ?><span class="n-badge sb-gbadge is-red" title="Itens pendentes neste grupo"><?= $groupBadge ?></span><?php endif ?>
+              <?= icon('chevron', 'ico sb-chev') ?>
+            </button>
+          <?php endif ?>
+          <div class="sb-items" id="<?= e($groupId) ?>"><div class="sb-items-in">
           <?php foreach ($items as [$key, $label, $href, $ico]): ?>
             <a href="/admin/<?= e($href) ?>" class="nav-item<?= $active === $key ? ' active' : '' ?>"<?= $active === $key ? ' aria-current="page"' : '' ?>>
               <?= icon($ico) ?><span><?= e($label) ?></span>
               <?php if (!empty($badges[$key][0])): ?><span class="n-badge <?= $badges[$key][1] ?>" title="<?= $key === 'fin-pagar' ? 'Contas vencidas' : 'Pedidos novos' ?>"><?= (int)$badges[$key][0] ?></span><?php endif ?>
             </a>
           <?php endforeach ?>
+          </div></div>
         </div>
       <?php endforeach ?>
     </nav>
@@ -201,6 +217,7 @@ function layout_start(string $title, string $activePage): void {
               <a href="/admin/financeiro_fluxo.php?novo_lancamento=1&amp;tipo=ENTRADA#form-lancamento"><?= icon('in') ?>Conta a receber</a>
               <a href="/admin/financeiro_funcionarios.php?novo=1#editar-cadastro"><?= icon('users') ?>Funcionário</a>
               <hr>
+              <a href="/admin/rastreabilidade.php?nova=1"><?= icon('package') ?>Entrada de material (nota)</a>
               <a href="/admin/propostas.php"><?= icon('file') ?>Proposta comercial</a>
               <a href="/admin/financeiro_importar.php"><?= icon('upload') ?>Importar planilha</a>
             </div>
@@ -226,7 +243,7 @@ function layout_end(): void {
     </div><!-- .page-area -->
   </div><!-- .main -->
 </div><!-- .layout -->
-<script src="/js/admin.js?v=20261207b" defer></script>
+<script src="/js/admin.js?v=20261214" defer></script>
 <script src="/js/notificacoes.js?v=20261019" defer></script>
 <?php if(podeGerenciarProducao()): ?><script src="/js/producao-alertas.js?v=20261019" defer></script><?php endif ?>
 </body>

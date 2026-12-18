@@ -14,6 +14,32 @@
     el.addEventListener('click', function () { setNav(false); });
   });
 
+  // Grupos do menu lateral: setinha abre/fecha e o navegador lembra a escolha.
+  var sbNav = document.querySelector('.sb-nav');
+  var sbChave = 'axion-menu-aberto';
+  var sbSalvo = {};
+  try { sbSalvo = JSON.parse(localStorage.getItem(sbChave) || '{}') || {}; } catch (e) { sbSalvo = {}; }
+  function sbAbrir(grupo, aberto) {
+    grupo.classList.toggle('is-open', aberto);
+    var botao = grupo.querySelector('.sb-toggle');
+    if (botao) botao.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+  }
+  if (sbNav) {
+    sbNav.classList.add('sb-sem-animacao');
+    sbNav.querySelectorAll('[data-sb-group]').forEach(function (grupo) {
+      var id = grupo.getAttribute('data-sb-group');
+      // O grupo da página atual sempre começa aberto.
+      if (!grupo.classList.contains('has-active') && Object.prototype.hasOwnProperty.call(sbSalvo, id)) sbAbrir(grupo, !!sbSalvo[id]);
+      grupo.querySelector('.sb-toggle').addEventListener('click', function () {
+        var aberto = !grupo.classList.contains('is-open');
+        sbAbrir(grupo, aberto);
+        sbSalvo[id] = aberto;
+        try { localStorage.setItem(sbChave, JSON.stringify(sbSalvo)); } catch (e) { /* modo privado */ }
+      });
+    });
+    requestAnimationFrame(function () { requestAnimationFrame(function () { sbNav.classList.remove('sb-sem-animacao'); }); });
+  }
+
   // Menu "Novo": fecha ao clicar fora ou com Esc
   document.addEventListener('click', function (ev) {
     document.querySelectorAll('.tb-new[open]').forEach(function (d) { if (!d.contains(ev.target)) d.open = false; });
