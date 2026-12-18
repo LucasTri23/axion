@@ -75,7 +75,7 @@ function navAtivo(string $activePage): string {
         return 'fin-mov';
     }
     $map = [
-        'financeiro.php' => 'fin-geral', 'financeiro_funcionarios.php' => 'fin-func', 'financeiro_folha.php' => 'fin-func',
+        'financeiro.php' => 'fin-geral', 'financeiro_funcionarios.php' => 'fin-func', 'financeiro_folha.php' => 'fin-func', 'financeiro_folha_lancar.php' => 'fin-func',
         'financeiro_recorrentes.php' => 'fin-rec', 'financeiro_obras.php' => 'fin-obras', 'financeiro_jato.php' => 'fin-jato',
         'financeiro_importar.php' => 'fin-import', 'financeiro_pendencias.php' => 'fin-import',
         'producao_importar.php' => 'producao', 'notificacoes.php' => 'producao',

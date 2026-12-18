@@ -99,6 +99,7 @@ function folhaQuitarCompetencia(PDO $db, string $mes, string $data, ?int $id, ?s
             auditLog('update', 'centro_folha_pagamentos', (int)$pg['id'], [
                 'antes' => $pg, 'situacao_pagamento' => 'pago', 'valor_pago' => $total, 'data_pagamento' => $data,
             ]);
+            folhaSincronizarParaFluxo($db, (int)$pg['id'], true);
         }
         $db->commit();
         return count($rows);
@@ -107,3 +108,5 @@ function folhaQuitarCompetencia(PDO $db, string $mes, string $data, ?int $id, ?s
         throw $error;
     }
 }
+
+require_once __DIR__ . '/_folha_lancamentos.php';

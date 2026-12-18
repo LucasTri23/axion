@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/_folha_lancamentos.php';
+
 function financeiroEmailConfigurado(): bool {
     return defined('FINANCEIRO_SMTP_USUARIO') && defined('FINANCEIRO_SMTP_SENHA')
         && defined('FINANCEIRO_EMAIL_DESTINATARIOS')
@@ -13,6 +15,9 @@ function financeiroEmailDados(array $conta): string {
 }
 
 function financeiroAgendarBaixa(PDO $db, array $anterior, array $nova): void {
+    // Toda mudança de situação de uma conta passa por aqui: mantém a folha em dia
+    // quando a conta veio do lançamento mensal de funcionários.
+    folhaSincronizarPeloFluxo($db, $anterior, $nova);
     if (!financeiroEmailConfigurado()) {
         return;
     }

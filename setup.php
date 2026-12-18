@@ -10,6 +10,7 @@
  */
 
 require_once __DIR__ . '/admin/_config.php';
+require_once __DIR__ . '/admin/_folha_lancamentos.php';
 
 // Proteção mínima: acesso apenas via GET com token (SETUP_TOKEN vem de admin/_secrets.php)
 if (!hash_equals(SETUP_TOKEN, $_GET['token'] ?? '')) {
@@ -217,7 +218,8 @@ $tables = [
 
 $tables = array_merge($tables, require __DIR__ . '/admin/_producao_schema.php',
     require __DIR__ . '/admin/_financeiro_recorrencias_schema.php',
-    require __DIR__ . '/admin/_financeiro_email_schema.php');
+    require __DIR__ . '/admin/_financeiro_email_schema.php',
+    ['centro_folha_lancamentos' => FOLHA_LANCAMENTOS_SCHEMA]);
 
 try {
     $pdo = db();

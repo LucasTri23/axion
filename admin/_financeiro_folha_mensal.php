@@ -15,6 +15,7 @@ $formatarFolha = static fn(string $data): string => date('d/m/Y', strtotime($dat
       <button class="btn btn-secondary" type="submit">Consultar</button>
     </form>
   </div>
+  <p><a class="btn btn-primary" href="/admin/financeiro_folha_lancar.php?mes=<?= e($mesFolha) ?>">Lançar pagamentos do mês (vai para o fluxo)</a></p>
   <?php if (isset($_GET['quitados'])): ?>
     <p class="alert alert-success" role="status"><?= (int)$_GET['quitados'] ?> lançamento(s) quitado(s).</p>
   <?php endif ?>
