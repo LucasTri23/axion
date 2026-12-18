@@ -12,6 +12,7 @@ if(($argv[1]??'')==='--worker'){
  function auditLog(string $a,string $t,int $id,array $details=[]): void {db()->prepare('INSERT INTO audit(action,table_name,record_id,details) VALUES(?,?,?,?)')->execute([$a,$t,$id,json_encode($details)]);}
  function redirect(string $url): never {echo 'REDIRECT '.$url;exit;}
  function e($s): string {return htmlspecialchars((string)$s,ENT_QUOTES,'UTF-8');}
+ function icon(string $n,string $c='ico'): string {return '';}
  function brl($v): string {return 'R$ '.number_format((float)$v,2,',','.');}
  function layout_start(string $title,string $page): void {
   global $root;

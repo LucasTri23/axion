@@ -187,7 +187,7 @@ require __DIR__ . '/_financeiro_nav.php';
 <div class="card fin-overview-table" id="custos-fixos">
   <h2 class="card-title">Custos fixos mensais</h2>
 
-  <details class="add-form">
+  <details class="add-form" data-modal data-modal-title="Novo custo fixo mensal">
     <summary><span class="btn btn-secondary btn-sm">+ Novo custo fixo</span></summary>
     <form method="POST" class="frow" style="margin-top:12px;align-items:flex-end">
       <?= csrfField() ?>

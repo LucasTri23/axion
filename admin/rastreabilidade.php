@@ -300,7 +300,7 @@ layout_start('Produção — Rastreabilidade de material', 'rastreabilidade');
       <a class="fpill<?= $visao === 'notas' ? ' active' : '' ?>" href="<?= e($link(['visao' => ''])) ?>">Por nota</a>
       <a class="fpill<?= $visao === 'planilha' ? ' active' : '' ?>" href="<?= e($link(['visao' => 'planilha'])) ?>">Como planilha</a>
     </div>
-    <details class="rs-importar">
+    <details class="rs-importar" data-modal data-modal-title="Importar planilha antiga">
       <summary class="btn btn-ghost btn-sm"><?= icon('upload') ?>Importar planilha antiga</summary>
       <form method="POST" enctype="multipart/form-data" class="rs-importar-box">
         <?= csrfField() ?>

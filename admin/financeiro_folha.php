@@ -271,8 +271,8 @@ if ($periodoId > 0):
     <div style="font-size:14px;color:var(--gray2)">Total do período: <strong class="mono"><?= e(brl($totalPeriodo)) ?></strong></div>
   </div>
 
-  <div class="card">
-    <div class="card-title">➕ Novo pagamento</div>
+  <details data-modal data-modal-title="Novo pagamento no período">
+    <summary class="btn btn-primary"><?= icon('plus') ?>Novo pagamento</summary>
     <?php if (!$funcionariosAtivos): ?>
       <div class="text-muted">Cadastre um funcionário ativo primeiro (na lista abaixo) para lançar pagamentos.</div>
     <?php else: ?>
@@ -292,7 +292,7 @@ if ($periodoId > 0):
         <div class="fg"><button type="submit" class="btn btn-primary">Adicionar</button></div>
       </form>
     <?php endif ?>
-  </div>
+  </details>
 
   <div class="card">
     <div class="card-title">📋 Pagamentos do período</div>

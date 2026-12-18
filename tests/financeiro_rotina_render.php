@@ -5,6 +5,7 @@ function db(): PDO {global $db;return $db;}
 function csrfVerify(): void {}
 function csrfField(): string {return '<input type="hidden" name="csrf" value="fixture">';}
 function e($value): string {return htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8');}
+function icon(string $n,string $c='ico'): string {return '';}
 function brl($value): string {return 'R$ '.number_format((float)$value,2,',','.');}
 function layout_start(string $title,string $key): void {
     preg_match('~<style>(.*?)</style>~s',file_get_contents(__DIR__.'/../admin/_layout.php'),$m);

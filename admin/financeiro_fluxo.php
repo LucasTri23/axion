@@ -192,8 +192,8 @@ require __DIR__ . '/_financeiro_fluxo_nav.php';
   $novoTipo = ($_GET['tipo'] ?? '') === 'ENTRADA' ? 'ENTRADA' : 'SAIDA';
   $novoForma = isset($_GET['nova_nota']) ? 'parcelado' : 'avista';
 ?>
-<details class="card fin-entry" id="form-lancamento" <?= $compraErro || isset($_GET['nova_nota']) || isset($_GET['novo_lancamento']) ? 'open' : '' ?>>
-  <summary class="card-title">Novo lançamento <span class="text-muted" style="font-weight:500;font-size:13px">· a pagar ou a receber, à vista ou parcelado</span></summary>
+<details class="fin-entry" id="form-lancamento" data-modal data-modal-lg data-modal-title="Novo lançamento · a pagar ou a receber" <?= $compraErro || isset($_GET['nova_nota']) || isset($_GET['novo_lancamento']) ? 'open' : '' ?>>
+  <summary class="btn btn-primary"><?= icon('plus') ?>Novo lançamento</summary>
   <?php if ($compraErro): ?><div data-toast-inline><p class="alert alert-error"><?= e($compraErro) ?></p></div><?php endif ?>
   <?php require __DIR__ . '/_financeiro_compra_form.php'; ?>
 </details>

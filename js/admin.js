@@ -125,3 +125,65 @@
     });
   });
 })();
+
+/* Popups de cadastro: <details data-modal> vira um <dialog> animado.
+   O <summary> continua sendo o botão; o conteúdo vai para dentro do popup.
+   Se o <details> já vier aberto (erro de validação, ?novo=1, #âncora), o popup abre sozinho. */
+(function () {
+  'use strict';
+  if (typeof HTMLDialogElement !== 'function') return; // navegador antigo: continua abrindo na página
+  var seq = 0;
+
+  function fechar(dlg) {
+    if (!dlg.open || dlg.classList.contains('is-closing')) return;
+    var reduzido = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduzido) { dlg.close(); return; }
+    dlg.classList.add('is-closing');
+    var fim = function () { dlg.classList.remove('is-closing'); dlg.close(); };
+    dlg.addEventListener('animationend', function h(ev) { if (ev.target !== dlg) return; dlg.removeEventListener('animationend', h); fim(); });
+    setTimeout(function () { if (dlg.classList.contains('is-closing')) fim(); }, 400);
+  }
+
+  function montar(det) {
+    var summary = det.querySelector(':scope > summary');
+    if (!summary) return;
+    var titulo = det.getAttribute('data-modal-title') || summary.textContent.replace(/^[\s+＋➕]+/, '').trim();
+    var id = 'ax-modal-' + (++seq);
+    var dlg = document.createElement('dialog');
+    dlg.className = 'ax-modal' + (det.hasAttribute('data-modal-lg') ? ' ax-modal-lg' : '');
+    dlg.setAttribute('aria-labelledby', id + '-t');
+    dlg.innerHTML = '<header class="ax-modal-head"><span class="ax-modal-ico" aria-hidden="true">+</span>'
+      + '<h2 id="' + id + '-t"></h2><button type="button" class="ax-modal-x" aria-label="Fechar">✕</button></header>'
+      + '<div class="ax-modal-body"></div>';
+    dlg.querySelector('h2').textContent = titulo;
+    var corpo = dlg.querySelector('.ax-modal-body');
+    Array.prototype.slice.call(det.childNodes).forEach(function (n) { if (n !== summary) corpo.appendChild(n); });
+    document.body.appendChild(dlg);
+
+    function abrir() {
+      if (dlg.open) return;
+      dlg.classList.remove('is-closing');
+      dlg.showModal();
+      var campo = corpo.querySelector('input:not([type=hidden]):not([disabled]),select,textarea');
+      if (campo && !('ontouchstart' in window)) setTimeout(function () { campo.focus({ preventScroll: true }); }, 60);
+    }
+    summary.addEventListener('click', function (ev) { ev.preventDefault(); abrir(); });
+    // Outros scripts podem fazer det.open = true (ex.: link com #form-lancamento).
+    det.addEventListener('toggle', function () { if (det.open) { det.open = false; abrir(); } });
+    dlg.querySelector('.ax-modal-x').addEventListener('click', function () { fechar(dlg); });
+    dlg.addEventListener('cancel', function (ev) { ev.preventDefault(); fechar(dlg); });
+    dlg.addEventListener('mousedown', function (ev) { dlg._fora = ev.target === dlg; });
+    dlg.addEventListener('click', function (ev) { if (ev.target === dlg && dlg._fora) fechar(dlg); });
+    corpo.addEventListener('click', function (ev) { if (ev.target.closest('[data-modal-close]')) fechar(dlg); });
+    if (det.id) window.addEventListener('hashchange', function () { if (location.hash === '#' + det.id) abrir(); });
+    if (det.open || (det.id && location.hash === '#' + det.id)) { det.open = false; abrir(); }
+  }
+
+  document.querySelectorAll('details[data-modal]').forEach(montar);
+  // Botões fora do <details> que abrem o mesmo popup: data-modal-open="id-do-details".
+  document.addEventListener('click', function (ev) {
+    var gatilho = ev.target.closest('[data-modal-open]');
+    var det = gatilho && document.getElementById(gatilho.getAttribute('data-modal-open'));
+    if (det && det.matches('details[data-modal]')) { ev.preventDefault(); det.open = true; }
+  });
+})();

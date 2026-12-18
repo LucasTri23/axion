@@ -142,8 +142,8 @@ if ($obraId > 0):
     <div style="font-size:14px;color:var(--gray2)">Total apurado: <strong class="mono"><?= e(brl($totalObra)) ?></strong></div>
   </div>
 
-  <div class="card">
-    <div class="card-title">➕ Novo custo</div>
+  <details data-modal data-modal-title="Novo custo da obra">
+    <summary class="btn btn-primary"><?= icon('plus') ?>Novo custo</summary>
     <form method="POST" class="frow" style="align-items:flex-end;flex-wrap:wrap">
       <?= csrfField() ?>
       <input type="hidden" name="action" value="add_custo">
@@ -159,7 +159,7 @@ if ($obraId > 0):
       <div class="fg"><label>Data</label><input type="date" name="data"></div>
       <div class="fg"><button type="submit" class="btn btn-primary">Adicionar</button></div>
     </form>
-  </div>
+  </details>
 
   <div class="card">
     <div class="card-title">📋 Custos lançados</div>
@@ -213,8 +213,8 @@ if ($obraId > 0):
   )->fetchAll();
 ?>
 
-  <div class="card">
-    <div class="card-title">➕ Nova obra / projeto</div>
+  <details data-modal data-modal-title="Nova obra / projeto">
+    <summary class="btn btn-primary"><?= icon('plus') ?>Nova obra / projeto</summary>
     <form method="POST" class="frow" style="align-items:flex-end;flex-wrap:wrap">
       <?= csrfField() ?>
       <input type="hidden" name="action" value="add_obra">
@@ -223,7 +223,7 @@ if ($obraId > 0):
       <div class="fg"><label>Cliente</label><input type="text" name="cliente" maxlength="255"></div>
       <div class="fg"><button type="submit" class="btn btn-primary">Adicionar obra</button></div>
     </form>
-  </div>
+  </details>
 
   <div class="card">
     <div class="card-title">🏗 Obras cadastradas</div>

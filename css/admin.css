@@ -504,3 +504,54 @@ input.is-preenchido{background:rgba(61,213,152,.16)!important;border-color:var(-
   .rs-nota-meta{align-items:flex-start;flex-direction:row;gap:10px}
   .rs-itens-wrap{margin:0 -16px;padding:0 16px}
 }
+
+/* ── Popups de cadastro ──────────────────────────────────────
+   <details data-modal data-modal-title="…"> vira um popup: o <summary> é o botão
+   que abre e o resto do conteúdo vai para dentro do popup (js/admin.js). */
+details[data-modal]>summary{list-style:none;cursor:pointer;width:max-content;max-width:100%}
+details[data-modal]>summary::-webkit-details-marker{display:none}
+details[data-modal].card{background:none;border:0;box-shadow:none;padding:0;margin-bottom:18px}
+.ax-modal{position:fixed;inset:0;margin:auto;width:min(680px,calc(100vw - 28px));max-width:none;max-height:min(90dvh,920px);padding:0;border:1px solid var(--line-2);border-radius:20px;background:linear-gradient(180deg,var(--surface-2) 0%,var(--surface) 46%);color:var(--text);box-shadow:0 40px 90px rgba(0,0,0,.6),0 0 0 1px rgba(255,134,1,.07);overflow:hidden}
+.ax-modal.ax-modal-lg{width:min(960px,calc(100vw - 28px))}
+.ax-modal[open]{display:flex;flex-direction:column;animation:axModalIn .38s cubic-bezier(.18,.89,.32,1.18)}
+.ax-modal::backdrop{background:rgba(3,8,16,.66);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.ax-modal[open]::backdrop{animation:axFadeIn .28s ease-out}
+.ax-modal.is-closing{animation:axModalOut .2s ease-in forwards}
+.ax-modal.is-closing::backdrop{animation:axFadeOut .2s ease-in forwards}
+.ax-modal-head{position:relative;display:flex;align-items:center;gap:14px;padding:22px 24px 18px;border-bottom:1px solid var(--line)}
+.ax-modal-head::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--orange),var(--orange-2),var(--blue));background-size:200% 100%;animation:axBrilho 3.5s linear infinite}
+.ax-modal-ico{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:var(--orange-soft);color:var(--orange);font-size:20px;font-weight:700;animation:axGira .5s .1s cubic-bezier(.2,.9,.3,1.3) both}
+.ax-modal-head h2{flex:1;font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.3}
+.ax-modal-x{display:grid;place-items:center;width:36px;height:36px;flex:none;border:1px solid var(--line-2);border-radius:10px;background:transparent;color:var(--muted-2);font-size:15px;cursor:pointer;transition:background .15s,color .15s,transform .25s}
+.ax-modal-x:hover{background:var(--red-soft);color:var(--red);transform:rotate(90deg)}
+.ax-modal-body{padding:22px 24px 24px;overflow:auto;overscroll-behavior:contain}
+.ax-modal-body>.card{background:none;border:0;box-shadow:none;padding:0;margin:0}
+.ax-modal-body .frow,.ax-modal-body .frow-3,.ax-modal-body .staff-form,.ax-modal-body .routine-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;align-items:end;margin-top:0}
+.ax-modal-body .fg{margin:0}
+.ax-modal-body .fg input,.ax-modal-body .fg select,.ax-modal-body .fg textarea{min-height:44px;border-radius:11px;background:rgba(10,17,30,.55)}
+.ax-modal-body .fg input:hover,.ax-modal-body .fg select:hover{border-color:rgba(148,170,205,.36)}
+.ax-modal-body .fg input:focus,.ax-modal-body .fg select:focus,.ax-modal-body .fg textarea:focus{border-color:var(--orange);box-shadow:0 0 0 4px rgba(255,134,1,.14);background:rgba(10,17,30,.8)}
+.ax-modal-body .staff-actions,.ax-modal-body .routine-actions,.ax-modal-body .fg:has(>button:only-child){grid-column:1/-1;justify-content:flex-end;display:flex;gap:10px;margin-top:6px}
+.ax-modal-body button[type=submit],.ax-modal-body form>.btn-primary{min-height:44px;padding-inline:22px}
+.ax-modal[open] .ax-modal-body .fg,.ax-modal[open] .ax-modal-body .staff-check,.ax-modal[open] .ax-modal-body .routine-check,.ax-modal[open] .ax-modal-body p{animation:axCampo .42s cubic-bezier(.2,.8,.3,1) both}
+.ax-modal[open] .ax-modal-body :is(.fg,.staff-check,.routine-check,p):nth-child(2){animation-delay:.04s}
+.ax-modal[open] .ax-modal-body :is(.fg,.staff-check,.routine-check,p):nth-child(3){animation-delay:.08s}
+.ax-modal[open] .ax-modal-body :is(.fg,.staff-check,.routine-check,p):nth-child(4){animation-delay:.12s}
+.ax-modal[open] .ax-modal-body :is(.fg,.staff-check,.routine-check,p):nth-child(5){animation-delay:.16s}
+.ax-modal[open] .ax-modal-body :is(.fg,.staff-check,.routine-check,p):nth-child(6){animation-delay:.2s}
+.ax-modal[open] .ax-modal-body :is(.fg,.staff-check,.routine-check,p):nth-child(n+7){animation-delay:.24s}
+@keyframes axModalIn{from{opacity:0;transform:translateY(34px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes axModalOut{to{opacity:0;transform:translateY(16px) scale(.96)}}
+@keyframes axFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes axFadeOut{to{opacity:0}}
+@keyframes axCampo{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes axGira{from{opacity:0;transform:scale(.4) rotate(-90deg)}to{opacity:1;transform:none}}
+@keyframes axBrilho{to{background-position:-200% 0}}
+@media(max-width:600px){.ax-modal{width:100vw;max-height:92dvh;margin:auto 0 0;border-radius:20px 20px 0 0}.ax-modal[open]{animation-name:axSobe}.ax-modal.is-closing{animation-name:axDesce}.ax-modal-body .frow,.ax-modal-body .frow-3,.ax-modal-body .staff-form,.ax-modal-body .routine-form{grid-template-columns:1fr}}
+@keyframes axSobe{from{transform:translateY(100%)}to{transform:none}}
+@keyframes axDesce{to{transform:translateY(100%)}}
+@media(prefers-reduced-motion:reduce){.ax-modal,.ax-modal::backdrop,.ax-modal *{animation:none!important}}
+details[data-modal][data-modal-sem-botao]>summary{display:none}
+details[data-modal]{margin-bottom:18px}
+.ax-modal-body .rs-importar-box{position:static;width:auto;padding:0;background:none;border:0;box-shadow:none;animation:none}
+.ax-modal-body .fin-entry,.ax-modal-body .card-title{margin-top:0}
