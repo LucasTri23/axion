@@ -113,6 +113,14 @@ function rastProximoCodigo(PDO $db): int {
     return $maior + 1;
 }
 
+function rastNotaParaFormulario(array $dados): array {
+    $nota = [];
+    foreach (['data_entrada', ...RAST_CAMPOS_NOTA] as $campo) {
+        $nota[$campo] = is_string($dados[$campo] ?? null) ? $dados[$campo] : '';
+    }
+    return $nota;
+}
+
 /**
  * Valida o formulário "Lançar nota" e devolve [nota, itens].
  * Itens chegam como listas paralelas: item_descricao[], item_quantidade[]…

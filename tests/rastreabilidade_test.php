@@ -48,7 +48,16 @@ try { rastNotaDoFormulario(array_merge($post, ['item_descricao' => ['', '', '', 
 
 // Editar: tira o 2º item, muda o 1º e acrescenta um novo → novo código continua a sequência.
 $ids = $db->query('SELECT id FROM rastreabilidade_itens ORDER BY ordem')->fetchAll(PDO::FETCH_COLUMN);
-$edit = array_merge($post, [
+$reabrir = fn() => rastNotaParaFormulario($db->query('SELECT * FROM rastreabilidade_notas WHERE id = ' . $id)->fetch(PDO::FETCH_ASSOC));
+expect($reabrir()['obs_nota'] === 'CONFERIR PESO', 'Carrega a observação ao abrir a edição.');
+$soObs = array_merge($post, $reabrir(), [
+    'item_id' => [(string)$ids[0], (string)$ids[1], '0', (string)$ids[2]],
+    'obs_nota' => 'PESO CONFERIDO',
+]);
+[$nota, $itens] = rastNotaDoFormulario($soObs);
+rastSalvarNota($db, $id, $nota, $itens, 1);
+expect($reabrir()['obs_nota'] === 'PESO CONFERIDO', 'Reabre com a observação alterada.');
+$edit = array_merge($post, $reabrir(), [
     'item_id' => [(string)$ids[0], (string)$ids[2], '0'],
     'item_descricao' => ["CHAPA 3/4'' X 2500 X 6000 (corrigida)", 'TINTA', 'BARRA CHATA'],
     'item_qtd_recebida' => ['1', '20L', '2'], 'item_quantidade' => ['2304', '', '44,72'], 'item_unidade' => ['KG', 'GL', 'KG'],
@@ -56,6 +65,7 @@ $edit = array_merge($post, [
 ]);
 [$nota, $itens] = rastNotaDoFormulario($edit);
 rastSalvarNota($db, $id, $nota, $itens, 1);
+expect($reabrir()['obs_nota'] === 'PESO CONFERIDO', 'Editar materiais preserva a observação da nota.');
 $linhas = $db->query('SELECT codigo, descricao, quantidade FROM rastreabilidade_itens ORDER BY ordem')->fetchAll();
 expect(array_column($linhas, 'codigo') === ['AX - 0001', 'AX - 0003', 'AX - 0004'], 'Editar mantém códigos e o novo item pega o próximo: ' . implode(',', array_column($linhas, 'codigo')));
 expect(str_contains($linhas[0]['descricao'], 'corrigida') && (float)$linhas[2]['quantidade'] === 44.72, 'Edição gravada.');

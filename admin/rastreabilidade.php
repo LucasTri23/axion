@@ -71,15 +71,16 @@ if ($editando) {
     $ultima = $db->query('SELECT responsavel, aplicacao FROM rastreabilidade_notas ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC) ?: [];
     $form = [
         'id' => 0,
-        'nota' => ['data_entrada' => $hoje, 'fornecedor' => '', 'cnpj' => '', 'nota_fiscal' => '', 'os' => '', 'romaneio' => '',
-                   'responsavel' => (string)($ultima['responsavel'] ?? ''), 'aplicacao' => ($ultima['aplicacao'] ?? '') ?: 'INDUSTRIALIZAÇÃO'],
+        'nota' => rastNotaParaFormulario([
+            'data_entrada' => $hoje, 'responsavel' => $ultima['responsavel'] ?? '',
+            'aplicacao' => ($ultima['aplicacao'] ?? '') ?: 'INDUSTRIALIZAÇÃO',
+        ]),
         'itens' => [],
     ];
     if ($formPost !== null) {
         // Volta com o que foi digitado quando algo deu errado.
         $form['id'] = (int)($formPost['id'] ?? 0);
-        $form['nota']['data_entrada'] = is_string($formPost['data_entrada'] ?? null) ? $formPost['data_entrada'] : '';
-        foreach (RAST_CAMPOS_NOTA as $campo) $form['nota'][$campo] = is_string($formPost[$campo] ?? null) ? $formPost[$campo] : '';
+        $form['nota'] = rastNotaParaFormulario($formPost);
         $colunas = ['id' => 'item_id', 'codigo' => 'item_codigo', 'quantidade' => 'item_quantidade'];
         foreach (RAST_CAMPOS_ITEM as $campo) $colunas[$campo] = 'item_' . $campo;
         foreach (array_keys(is_array($formPost['item_descricao'] ?? null) ? $formPost['item_descricao'] : []) as $i) {
@@ -93,7 +94,7 @@ if ($editando) {
         $nota = $s->fetch(PDO::FETCH_ASSOC);
         if (!$nota) redirect('/admin/rastreabilidade.php?ok=sumiu');
         $form['id'] = (int)$nota['id'];
-        foreach ($form['nota'] as $campo => $_) $form['nota'][$campo] = (string)($nota[$campo] ?? '');
+        $form['nota'] = rastNotaParaFormulario($nota);
         $s = $db->prepare('SELECT * FROM rastreabilidade_itens WHERE nota_id = ? ORDER BY ordem, id');
         $s->execute([$form['id']]);
         foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $i) {
