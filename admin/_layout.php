@@ -144,7 +144,7 @@ function layout_start(string $title, string $activePage): void {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/admin.css?v=20261218">
+<link rel="stylesheet" href="/css/admin.css?v=20261223">
 <link rel="stylesheet" href="/css/notificacoes.css?v=20261019">
 <?php if ($financeiroStyles): ?>
 <link rel="stylesheet" href="/css/financeiro-workspace.css?v=20261207d">

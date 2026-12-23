@@ -61,7 +61,7 @@ th.num,td.num{text-align:right}
 .btn-logout:hover{border-color:rgba(255,122,133,.4);color:var(--red);background:var(--red-soft)}
 
 .main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
-.topbar{height:var(--top);flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 28px;background:rgba(10,17,30,.86);border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
+.topbar{position:relative;z-index:30;height:var(--top);flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 28px;background:rgba(10,17,30,.86);border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
 .tb-left{display:flex;align-items:center;gap:12px;min-width:0}
 .tb-title{min-width:0}
 .tb-title small{display:block;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);line-height:1.2}
