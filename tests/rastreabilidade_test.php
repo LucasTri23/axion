@@ -10,7 +10,7 @@ function expect(bool $ok, string $msg): void { if (!$ok) throw new RuntimeExcept
 function rastBancoTeste(): PDO {
     $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $db->exec('PRAGMA foreign_keys = ON');
-    $db->exec("CREATE TABLE rastreabilidade_notas (id INTEGER PRIMARY KEY AUTOINCREMENT, data_entrada TEXT NULL, fornecedor TEXT NOT NULL DEFAULT '', cnpj TEXT NOT NULL DEFAULT '', nota_fiscal TEXT NOT NULL DEFAULT '', os TEXT NOT NULL DEFAULT '', romaneio TEXT NOT NULL DEFAULT '', responsavel TEXT NOT NULL DEFAULT '', aplicacao TEXT NOT NULL DEFAULT '', created_by INTEGER NULL, created_at TEXT, updated_at TEXT)");
+    $db->exec("CREATE TABLE rastreabilidade_notas (id INTEGER PRIMARY KEY AUTOINCREMENT, data_entrada TEXT NULL, fornecedor TEXT NOT NULL DEFAULT '', cnpj TEXT NOT NULL DEFAULT '', nota_fiscal TEXT NOT NULL DEFAULT '', os TEXT NOT NULL DEFAULT '', romaneio TEXT NOT NULL DEFAULT '', responsavel TEXT NOT NULL DEFAULT '', aplicacao TEXT NOT NULL DEFAULT '', obs_nota TEXT NOT NULL DEFAULT '', created_by INTEGER NULL, created_at TEXT, updated_at TEXT)");
     $db->exec("CREATE TABLE rastreabilidade_itens (id INTEGER PRIMARY KEY AUTOINCREMENT, nota_id INTEGER NOT NULL REFERENCES rastreabilidade_notas(id) ON DELETE CASCADE, ordem INTEGER NOT NULL DEFAULT 0, codigo TEXT NOT NULL DEFAULT '', descricao TEXT NOT NULL, qtd_recebida TEXT NOT NULL DEFAULT '', quantidade NUMERIC NULL, unidade TEXT NOT NULL DEFAULT '', os TEXT NOT NULL DEFAULT '', romaneio TEXT NOT NULL DEFAULT '', certificado TEXT NOT NULL DEFAULT '', lote TEXT NOT NULL DEFAULT '', corrida TEXT NOT NULL DEFAULT '', observacoes TEXT NOT NULL DEFAULT '')");
     rastSchema($db);
     return $db;
@@ -34,10 +34,12 @@ $post = [
     'item_romaneio' => ['', '', '', ''],
     'item_certificado' => ['N/A', '123', '', ''], 'item_lote' => ['', '', '', ''], 'item_corrida' => ['', '', '', ''], 'item_observacoes' => ['', '', '', 'cor cinza'],
 ];
+$post['obs_nota'] = 'CONFERIR PESO';
 [$nota, $itens] = rastNotaDoFormulario($post);
 expect($nota['fornecedor'] === 'TCM' && count($itens) === 3, 'Linha vazia (só com unidade padrão) é ignorada e fornecedor vai em maiúsculas.');
 expect($itens[0]['os'] === '' && $itens[1]['os'] === 'OS 2609', 'OS igual à da nota fica herdada; diferente fica no item.');
 $id = rastSalvarNota($db, 0, $nota, $itens, 1);
+expect($db->query('SELECT obs_nota FROM rastreabilidade_notas')->fetchColumn() === 'CONFERIR PESO', 'Salva a observação da nota.');
 $codigos = $db->query('SELECT codigo FROM rastreabilidade_itens ORDER BY ordem')->fetchAll(PDO::FETCH_COLUMN);
 expect($codigos === ['AX - 0001', 'AX - 0002', 'AX - 0003'], 'Códigos AX em sequência: ' . implode(',', $codigos));
 

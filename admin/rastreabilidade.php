@@ -195,6 +195,7 @@ layout_start('Produção — Rastreabilidade de material', 'rastreabilidade');
         <div class="fg"><label for="rs-rom">Romaneio / pedido</label><input id="rs-rom" name="romaneio" maxlength="80" value="<?= e($form['nota']['romaneio']) ?>" placeholder="Ex.: ROM. 589/26" data-rs-padrao="romaneio"></div>
         <div class="fg"><label for="rs-resp">Responsável pelo recebimento</label><input id="rs-resp" name="responsavel" list="rs-responsaveis" maxlength="80" value="<?= e($form['nota']['responsavel']) ?>"></div>
         <div class="fg"><label for="rs-apl">Aplicação</label><input id="rs-apl" name="aplicacao" list="rs-aplicacoes" maxlength="80" value="<?= e($form['nota']['aplicacao']) ?>"></div>
+        <div class="fg rs-span2"><label for="rs-obs-nota">Observações da nota</label><input id="rs-obs-nota" name="obs_nota" maxlength="255" value="<?= e($form['nota']['obs_nota'] ?? '') ?>"></div>
       </div>
     </section>
 
@@ -359,6 +360,8 @@ layout_start('Produção — Rastreabilidade de material', 'rastreabilidade');
               <?php if ($n['os'] !== ''): ?> · <?= e($n['os']) ?><?php endif ?>
               <?php if ($n['romaneio'] !== ''): ?> · <?= e($n['romaneio']) ?><?php endif ?>
             </span>
+            <?php if ($n['aplicacao'] !== ''): ?><span class="rs-detalhe"><b>Aplicação:</b> <?= e($n['aplicacao']) ?></span><?php endif ?>
+            <?php if ($n['obs_nota'] !== ''): ?><span class="rs-detalhe"><b>Obs.:</b> <?= e($n['obs_nota']) ?></span><?php endif ?>
           </div>
           <div class="rs-nota-meta">
             <span><b><?= count($itens) ?></b> <?= count($itens) === 1 ? 'material' : 'materiais' ?></span>

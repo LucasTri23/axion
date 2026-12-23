@@ -8,16 +8,18 @@ require_once __DIR__ . '/_producao_xlsx.php';
 
 const RAST_LIMITES = [
     'fornecedor' => 150, 'cnpj' => 30, 'nota_fiscal' => 50, 'os' => 50, 'romaneio' => 80,
+    'obs_nota' => 255,
     'responsavel' => 80, 'aplicacao' => 80, 'descricao' => 255, 'qtd_recebida' => 30,
     'unidade' => 20, 'certificado' => 100, 'lote' => 100, 'corrida' => 100, 'observacoes' => 255,
 ];
 const RAST_ROTULOS = [
     'fornecedor' => 'fornecedor', 'cnpj' => 'CNPJ/CPF', 'nota_fiscal' => 'nota fiscal', 'os' => 'OS',
+    'obs_nota' => 'observações da nota',
     'romaneio' => 'romaneio', 'responsavel' => 'responsável', 'aplicacao' => 'aplicação',
     'descricao' => 'descrição', 'qtd_recebida' => 'quantidade recebida', 'unidade' => 'unidade',
     'certificado' => 'certificado', 'lote' => 'lote', 'corrida' => 'corrida', 'observacoes' => 'observações',
 ];
-const RAST_CAMPOS_NOTA = ['fornecedor', 'cnpj', 'nota_fiscal', 'os', 'romaneio', 'responsavel', 'aplicacao'];
+const RAST_CAMPOS_NOTA = ['fornecedor', 'cnpj', 'nota_fiscal', 'os', 'romaneio', 'responsavel', 'aplicacao', 'obs_nota'];
 const RAST_CAMPOS_ITEM = ['descricao', 'qtd_recebida', 'unidade', 'os', 'romaneio', 'certificado', 'lote', 'corrida', 'observacoes'];
 /** Tons que se alternam de uma nota para a outra (tela e Excel). */
 const RAST_CORES = ['DDEBF7', 'FCE4D6', 'E2EFDA', 'FFF2CC', 'EDE1F5', 'D9F2F2', 'F8DCE4', 'E7E6E6'];
@@ -39,11 +41,15 @@ function rastSchema(PDO $db): void {
         romaneio VARCHAR(80) NOT NULL DEFAULT '',
         responsavel VARCHAR(80) NOT NULL DEFAULT '',
         aplicacao VARCHAR(80) NOT NULL DEFAULT '',
+        obs_nota VARCHAR(255) NOT NULL DEFAULT '',
         created_by INT UNSIGNED NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX (data_entrada), INDEX (nota_fiscal), INDEX (fornecedor)
     )$engine");
+    if (!$db->query("SHOW COLUMNS FROM rastreabilidade_notas WHERE Field = 'obs_nota'")->fetch()) {
+        $db->exec("ALTER TABLE rastreabilidade_notas ADD COLUMN obs_nota VARCHAR(255) NOT NULL DEFAULT ''");
+    }
     $db->exec("CREATE TABLE IF NOT EXISTS rastreabilidade_itens (
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         nota_id INT UNSIGNED NOT NULL,
@@ -178,11 +184,11 @@ function rastSalvarNota(PDO $db, int $id, array $nota, array $itens, ?int $userI
             $s->execute([$id]);
             foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $linha) $existentes[(int)$linha['id']] = $linha;
             if (function_exists('auditLog')) auditLog('update', 'rastreabilidade_notas', $id, ['nota' => $antiga, 'itens' => array_values($existentes)]);
-            $db->prepare('UPDATE rastreabilidade_notas SET data_entrada=?, fornecedor=?, cnpj=?, nota_fiscal=?, os=?, romaneio=?, responsavel=?, aplicacao=? WHERE id=?')
-               ->execute([$nota['data_entrada'], $nota['fornecedor'], $nota['cnpj'], $nota['nota_fiscal'], $nota['os'], $nota['romaneio'], $nota['responsavel'], $nota['aplicacao'], $id]);
+            $db->prepare('UPDATE rastreabilidade_notas SET data_entrada=?, fornecedor=?, cnpj=?, nota_fiscal=?, os=?, romaneio=?, responsavel=?, aplicacao=?, obs_nota=? WHERE id=?')
+               ->execute([$nota['data_entrada'], $nota['fornecedor'], $nota['cnpj'], $nota['nota_fiscal'], $nota['os'], $nota['romaneio'], $nota['responsavel'], $nota['aplicacao'], $nota['obs_nota'], $id]);
         } else {
-            $db->prepare('INSERT INTO rastreabilidade_notas (data_entrada, fornecedor, cnpj, nota_fiscal, os, romaneio, responsavel, aplicacao, created_by) VALUES (?,?,?,?,?,?,?,?,?)')
-               ->execute([$nota['data_entrada'], $nota['fornecedor'], $nota['cnpj'], $nota['nota_fiscal'], $nota['os'], $nota['romaneio'], $nota['responsavel'], $nota['aplicacao'], $userId]);
+            $db->prepare('INSERT INTO rastreabilidade_notas (data_entrada, fornecedor, cnpj, nota_fiscal, os, romaneio, responsavel, aplicacao, obs_nota, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
+               ->execute([$nota['data_entrada'], $nota['fornecedor'], $nota['cnpj'], $nota['nota_fiscal'], $nota['os'], $nota['romaneio'], $nota['responsavel'], $nota['aplicacao'], $nota['obs_nota'], $userId]);
             $id = (int)$db->lastInsertId();
         }
         $proximo = rastProximoCodigo($db);
@@ -433,8 +439,8 @@ function rastWhere(array $f): array {
     }
     if ($f['q'] !== '') {
         $like = '%' . $f['q'] . '%';
-        $where[] = '(n.fornecedor LIKE ? OR n.nota_fiscal LIKE ? OR n.cnpj LIKE ? OR n.romaneio LIKE ? OR EXISTS (SELECT 1 FROM rastreabilidade_itens i WHERE i.nota_id = n.id AND (i.descricao LIKE ? OR i.codigo LIKE ? OR i.certificado LIKE ? OR i.lote LIKE ? OR i.corrida LIKE ? OR i.romaneio LIKE ? OR i.observacoes LIKE ?)))';
-        array_push($args, ...array_fill(0, 11, $like));
+        $where[] = '(n.fornecedor LIKE ? OR n.nota_fiscal LIKE ? OR n.cnpj LIKE ? OR n.romaneio LIKE ? OR n.aplicacao LIKE ? OR n.obs_nota LIKE ? OR EXISTS (SELECT 1 FROM rastreabilidade_itens i WHERE i.nota_id = n.id AND (i.descricao LIKE ? OR i.codigo LIKE ? OR i.certificado LIKE ? OR i.lote LIKE ? OR i.corrida LIKE ? OR i.romaneio LIKE ? OR i.observacoes LIKE ?)))';
+        array_push($args, ...array_fill(0, 13, $like));
     }
     return [$where ? 'WHERE ' . implode(' AND ', $where) : '', $args];
 }
